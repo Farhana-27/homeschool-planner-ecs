@@ -1,0 +1,46 @@
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f5f1; color: #2c2c2a; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; background: #3c3489; }
+.brand { color: #fff; font-weight: 600; text-decoration: none; font-size: 18px; }
+.demo { color: #cecbf6; font-size: 13px; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+.card { background: #fff; border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; border: 1px solid #e3e1da; }
+.year { font-size: 14px; font-weight: 400; color: #5f5e5a; }
+.tasks { list-style: none; padding: 0; margin: 0 0 12px; }
+.tasks li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #f1efe8; }
+.tasks form { margin: 0; }
+.tasks button { width: 28px; height: 28px; border-radius: 6px; border: 2px solid #534ab7; background: #fff; color: #fff; cursor: pointer; font-size: 16px; }
+.tasks li.done button { background: #534ab7; }
+.tasks li.done span { text-decoration: line-through; color: #888780; }
+.subject { font-size: 12px; background: #eeedfe; color: #3c3489; padding: 2px 8px; border-radius: 10px; }
+.link { color: #534ab7; }
+.progress { font-weight: 600; color: #0f6e56; }
+.empty { color: #888780; }
+header { flex-direction: column; justify-content: center; gap: 4px; text-align: center; }
+.brand { font-size: 24px; font-weight: 600; }
+
+.day-bubble { display: inline-block; padding: 6px 18px; border-radius: 999px; color: #fff; font-size: 18px; }
+.day-monday { background: #e53935; }
+.day-tuesday { background: #fb8c00; }
+.day-wednesday { background: #fdd835; color: #4a3b00; }
+.day-thursday { background: #43a047; }
+.day-friday { background: #1e88e5; }
+.day-saturday { background: #3949ab; }
+.day-sunday { background: #8e24aa; }
+
+.child-name { font-weight: 600; }
+
+.child-marwa .child-name { color: #7b1fa2; }
+.child-marwa .tasks button { border-color: #7b1fa2; }
+.child-marwa .tasks li.done button { background: #7b1fa2; }
+
+.child-adam .child-name { color: #1565c0; }
+.child-adam .tasks button { border-color: #1565c0; }
+.child-adam .tasks li.done button { background: #1565c0; }
+
+.child-yusuf .child-name { color: #2e7d32; }
+.child-yusuf .tasks button { border-color: #2e7d32; }
+.child-yusuf .tasks li.done button { background: #2e7d32; }
+
+.child-musa .child-name { color: #ef6c00; }
+.child-musa .tasks button { border-color: #ef6c00; }
+.child-musa .tasks li.done button { background: #ef6c00; }
