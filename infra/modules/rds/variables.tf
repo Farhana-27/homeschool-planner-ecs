@@ -31,3 +31,4 @@ variable "instance_class" {
   default     = "db.t4g.micro"
 }
 
+

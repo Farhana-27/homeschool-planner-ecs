@@ -21,3 +21,9 @@ variable "domain_name" {
   type        = string
   default     = "tm.labs.farhanatasneem.co.uk"
 }
+
+variable "image_tag" {
+  description = "Image tag to deploy (Git commit SHA), passed in at apply time"
+  type        = string
+}
+
