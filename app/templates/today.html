@@ -2,14 +2,14 @@
 {% block content %}
 <h1><span class="day-bubble day-{{ day_name|lower }}">{{ day_name }}</span></h1>
 {% for child in children %}
-<section class="card child-{{ child.name|lower }}">
+<section class="card child-{{ child.name|lower }}" id="child-{{ child.id }}"> 
 <h2><span class="child-name">{{ child.name }}</span> <span class="year">{{ child.year_group }}</span></h2>  {% if child.tasks %}
   <ul class="tasks">
     {% for task in child.tasks %}
     <li class="{{ 'done' if task.done }}">
       <form method="post" action="/toggle/{{ task.id }}">
         <input type="hidden" name="date" value="{{ today.isoformat() }}">
-        <input type="hidden" name="next" value="/">
+        <input type="hidden" name="next" value="/#child-{{ child.id }}">
         <button type="submit" aria-label="Tick {{ task.title }}">{{ '✓' if task.done }}</button>
       </form>
       <span class="subject">{{ task.subject }}</span>

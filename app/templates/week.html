@@ -5,14 +5,14 @@
 <h1 class="child-name">{{ child.name }}'s week</h1>
 <p class="progress">{{ done }} of {{ total }} tasks done this week</p>
 {% for day in days %}
-<section class="card">
+<section class="card" id="day-{{ day.name|lower }}">
   <h2><span class="day-bubble day-{{ day.name|lower }}">{{ day.name }}</span> <span class="year">{{ day.date.strftime('%d %b') }}</span></h2>
   <ul class="tasks">
     {% for task in day.tasks %}
     <li class="{{ 'done' if task.done }}">
       <form method="post" action="/toggle/{{ task.id }}">
         <input type="hidden" name="date" value="{{ day.date.isoformat() }}">
-        <input type="hidden" name="next" value="/week/{{ child.id }}">
+        <input type="hidden" name="next" value="/week/{{ child.id }}#day-{{ day.name|lower }}">
         <button type="submit" aria-label="Tick {{ task.title }}">{{ '✓' if task.done }}</button>
       </form>
       <span class="subject">{{ task.subject }}</span>
