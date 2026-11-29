@@ -40,3 +40,17 @@ resource "aws_iam_role_policy_attachment" "github_actions" {
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"
 }
 
+module "ecr" {
+  source          = "../modules/ecr"
+  repository_name = "homeschool-planner"
+}
+
+import {
+  to = module.ecr.aws_ecr_repository.this
+  id = "homeschool-planner"
+}
+
+import {
+  to = module.ecr.aws_ecr_lifecycle_policy.this
+  id = "homeschool-planner"
+}

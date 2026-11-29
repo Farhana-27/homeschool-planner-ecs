@@ -10,9 +10,16 @@ module "vpc" {
   az_count = 2
 }
 
-module "ecr" {
-  source          = "./modules/ecr"
-  repository_name = "homeschool-planner"
+removed {
+  from = module.ecr
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+data "aws_ecr_repository" "app" {
+  name = "homeschool-planner"
 }
 
 module "acm" {
@@ -49,7 +56,7 @@ module "ecs" {
   db_port               = module.rds.db_port
   db_name               = module.rds.db_name
   db_secret_arn         = module.rds.master_secret_arn
-  ecr_repository_url    = module.ecr.repository_url
+  ecr_repository_url    = data.aws_ecr_repository.app.repository_url
   image_tag             = var.image_tag
 }
 
