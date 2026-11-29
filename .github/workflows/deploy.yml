@@ -1,0 +1,121 @@
+name: Deploy pipeline
+
+on:
+  workflow_run:
+    workflows: ["App pipeline"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "!infra/bootstrap/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (leave empty for the newest image in ECR)"
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-infra
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+  ECR_REPOSITORY: homeschool-planner
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  deploy:
+    name: Terraform deploy
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Set up tflint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Work out which image to deploy
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            TAG="${RUN_SHA::7}"
+          else
+            TAG=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+              --filter tagStatus=TAGGED \
+              --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)
+          fi
+          echo "Deploying image tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive --minimum-failure-severity=error
+
+      - name: Terraform plan
+        run: terraform plan -input=false -out=tfplan -var="image_tag=${{ steps.tag.outputs.tag }}"
+
+      - name: Terraform apply
+        run: terraform apply -input=false tfplan
+
+      - name: Health check
+        run: |
+          URL=$(terraform output -raw app_url)
+          for attempt in $(seq 1 10); do
+            BODY=$(curl -s --max-time 10 "$URL/health" || true)
+            if [ "$BODY" = '{"status":"ok"}' ]; then
+              echo "Healthy: $BODY"
+              exit 0
+            fi
+            echo "Attempt $attempt: got '$BODY', retrying in 15 seconds"
+            sleep 15
+          done
+          echo "Site did not become healthy"
+          exit 1
+
+      - name: Job summary
+        run: |
+          echo "### Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Image: \`${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: $(terraform output -raw app_url)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Health: \`{\"status\":\"ok\"}\`" >> "$GITHUB_STEP_SUMMARY"
