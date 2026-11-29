@@ -3,3 +3,8 @@ output "hosted_zone_id" {
   value       = data.aws_route53_zone.labs.zone_id
 }
 
+output "ecr_repository_url" {
+  description = "Where to push the app image"
+  value       = module.ecr.repository_url
+}
+
