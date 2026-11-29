@@ -15,3 +15,9 @@ module "ecr" {
   repository_name = "homeschool-planner"
 }
 
+module "acm" {
+  source      = "./modules/acm"
+  domain_name = var.domain_name
+  zone_id     = data.aws_route53_zone.labs.zone_id
+}
+
