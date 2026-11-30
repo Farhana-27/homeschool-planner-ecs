@@ -32,11 +32,15 @@ jobs:
 
     steps:
       - name: Check the confirmation
+        working-directory: .
         env:
           CONFIRM: ${{ inputs.confirm }}
         run: |
           if [ "$CONFIRM" != "DESTROY" ]; then
             echo "Confirmation was '$CONFIRM', not DESTROY. Nothing has been deleted."
+            exit 1
+          fi
+          echo "Confirmed. Destroying the infra layer."
             exit 1
           fi
           echo "Confirmed. Destroying the infra layer."
@@ -76,4 +80,3 @@ jobs:
           echo "- Removed: VPC, ALB, ACM certificate, RDS, ECS, DNS record" >> "$GITHUB_STEP_SUMMARY"
           echo "- Kept: state bucket, OIDC role, ECR and images (bootstrap layer)" >> "$GITHUB_STEP_SUMMARY"
           echo "- To bring it back: Actions → Deploy pipeline → Run workflow" >> "$GITHUB_STEP_SUMMARY"
-          
