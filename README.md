@@ -1,0 +1,392 @@
+# Homeschool Planner on AWS ECS Fargate
+
+I homeschool my four children, aged between 2 and 8, and one of my biggest daily struggles is keeping track of what each of them needs to do each day and across the week. Paper lists get lost, and I wanted something I could check on my phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
+
+The app is containerised with Docker, runs on AWS ECS Fargate behind an Application Load Balancer, stores its data in Amazon RDS PostgreSQL, and is served over HTTPS on my own domain. All of the infrastructure is written in Terraform and deployed through GitHub Actions, with no AWS keys stored anywhere.
+
+**Live site:** https://tm.labs.farhanatasneem.co.uk
+**Health check:** https://tm.labs.farhanatasneem.co.uk/health returns `{"status":"ok"}`
+
+> The public site runs on demo data only, and the children's names in it are made up.
+> To keep costs down, I tear the infrastructure down when it is not being used, so the link may sometimes be offline. It can be brought back with one pipeline run in about 15 minutes.
+
+![Homeschool Planner - Today page](docs/screenshots/app-today.png)
+
+---
+
+## Contents
+
+- [The Big Four](#the-big-four)
+- [Architecture](#architecture)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Running it locally](#running-it-locally)
+- [Manual build (ClickOps)](#manual-build-clickops)
+- [Infrastructure (Terraform)](#infrastructure-terraform)
+- [CI/CD pipelines](#cicd-pipelines)
+- [Security](#security)
+- [Challenges and what I learned](#challenges-and-what-i-learned)
+- [Known trade-offs](#known-trade-offs)
+- [Future improvements](#future-improvements)
+
+---
+
+## The Big Four
+
+**1. Who are the users?**
+
+Right now the users are me and my household. I use it to plan my four children's lessons, and they can see what they need to do each day. Later on, other homeschooling parents could use it too, which is why I've listed a login as a future improvement.
+
+**2. What problem does it solve?**
+
+With four children at different stages, from Nursery to Year 3, it is hard to remember who is doing what on which day, and whether it has been done. Paper lists go missing and don't show me progress across the week. The planner gives me one place to see today's tasks for every child, tick them off as they are done, and see each child's whole week at a glance.
+
+**3. What does it need to do?**
+
+- Show each child's tasks for today on one page
+- Show one child's full week, day by day
+- Let me tick a task as done, and untick it
+- Save the ticks in a real database, so they are still there after the app restarts or is redeployed, and on any device
+- Be reachable from my phone or laptop over HTTPS on my own domain
+- Have a `/health` endpoint so the load balancer and the pipeline can check it is running
+- Only show demo data on the public site, to protect my children's privacy
+
+**4. How will I know it's working?**
+
+- `/health` returns exactly `{"status":"ok"}`
+- The deploy pipeline calls `/health` after every deployment and fails if the app is not healthy
+- The ALB target group shows the ECS task as healthy
+- The site loads with the HTTPS padlock, and HTTP redirects to HTTPS
+- If I tick a task, redeploy, and reload the page, the tick is still there
+- The app's logs appear in CloudWatch
+
+| Deploy pipeline health check passed | Target group shows the task as healthy |
+|---|---|
+| ![Deploy summary](docs/screenshots/pipeline-deploy-summary.png) | ![Target healthy](docs/screenshots/tf-03-target-healthy.png) |
+
+---
+
+## Architecture
+
+![Architecture diagram](docs/architecture.png)
+
+**How a request reaches the app:**
+
+1. The browser looks up `tm.labs.farhanatasneem.co.uk`. My main domain is on Cloudflare, which hands the `labs.` subdomain over to a Route 53 hosted zone using NS records.
+2. Route 53 has an alias record that points `tm.` at the Application Load Balancer.
+3. The ALB listens on port 443 using an ACM certificate, which Terraform creates and validates through Route 53. Any request on port 80 is redirected to HTTPS.
+4. The ALB forwards the request to the ECS Fargate task on port 8080, and uses `/health` to check the task is healthy.
+5. The task reads from and writes to RDS PostgreSQL, which sits in a private subnet with no route to the internet.
+
+**Two Terraform layers:**
+
+| Layer | Folder | Contains | Lifetime |
+|---|---|---|---|
+| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository | Created once and never destroyed |
+| Infra | `infra/` | VPC, subnets, ALB, ACM, ECS, RDS, security groups, Route 53 record | Created by Deploy, removed by Destroy |
+
+I split the infrastructure into two layers so that I can destroy the expensive parts whenever I want without losing anything important. The state file, the Docker images and the role that GitHub Actions uses all live in the bootstrap layer, so after a destroy the deploy pipeline can still rebuild everything straight away.
+
+---
+
+## Features
+
+- **Today page:** every child's tasks for today, with tick boxes
+- **Week view:** one child's whole week, day by day
+- Ticks are saved in Postgres, so they survive a redeploy or a container restart
+- Each child has their own colour, and each day of the week has its own colour
+- After ticking a task, the page returns to the same child or day instead of jumping to the top
+- `/health` endpoint returning exactly `{"status":"ok"}`
+
+| Today | Week |
+|---|---|
+| ![Today](docs/screenshots/app-today.png) | ![Week](docs/screenshots/app-week.png) |
+
+---
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| App | Python 3.11, Flask, gunicorn, psycopg 3 |
+| Database | PostgreSQL 17 (Docker locally, Amazon RDS in AWS) |
+| Container | Multi-stage Dockerfile, distroless non-root runtime image (about 27 MB) |
+| AWS | VPC, ALB, ECS Fargate, ECR, RDS, ACM, Route 53, Secrets Manager, CloudWatch Logs, IAM, S3 |
+| Infrastructure as code | Terraform with modules, S3 remote backend with native state locking |
+| CI/CD | GitHub Actions with OIDC (no stored AWS keys), tflint, Checkov |
+| DNS | Cloudflare (main domain) and Route 53 (subdomain) |
+
+---
+
+## Project structure
+
+```
+.
+├── app/
+│   ├── app.py              # Flask routes: /, /week/<id>, /toggle/<id>, /health
+│   ├── db.py               # Database connection, schema, demo data, queries
+│   ├── requirements.txt
+│   ├── templates/          # base.html, today.html, week.html
+│   └── static/style.css
+├── Dockerfile              # Multi-stage build, distroless, non-root
+├── .dockerignore
+├── infra/
+│   ├── bootstrap/          # State bucket, OIDC role, ECR (kept permanently)
+│   ├── modules/
+│   │   ├── vpc/            # VPC, 2 public + 2 private subnets, IGW, route tables
+│   │   ├── acm/            # Certificate and DNS validation records
+│   │   ├── alb/            # Load balancer, target group, listeners, ALB SG
+│   │   ├── rds/            # Postgres, subnet group, DB SG
+│   │   ├── ecs/            # Cluster, task definition, service, tasks SG, IAM, logs
+│   │   └── ecr/            # Repository and lifecycle policy (used by bootstrap)
+│   ├── main.tf             # Wires the modules together
+│   ├── variables.tf
+│   ├── outputs.tf
+│   ├── provider.tf
+│   └── backend.tf          # S3 backend with use_lockfile
+├── .github/workflows/
+│   ├── app.yml             # Build and push the image
+│   ├── plan.yml            # Checks and plan on pull requests
+│   ├── deploy.yml          # Apply and health check
+│   └── destroy.yml         # Manual teardown
+└── docs/
+    ├── architecture.png
+    └── screenshots/
+```
+
+---
+
+## Running it locally
+
+**You will need:** Docker and Python 3.11.
+
+1. Create a `.env` file in the project root. It is git-ignored, so it never gets committed. Do not put quotes around the values.
+
+   ```
+   POSTGRES_USER=planner
+   POSTGRES_PASSWORD=choose-a-password
+   POSTGRES_DB=planner
+   DB_HOST=localhost
+   DB_PORT=5432
+   DB_NAME=planner
+   DB_USER=planner
+   DB_PASSWORD=choose-a-password
+   ```
+
+2. Start Postgres in Docker:
+
+   ```bash
+   docker run -d --name planner-db --env-file .env -p 5432:5432 postgres:17
+   ```
+
+3. Run the app with Python:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r app/requirements.txt
+   cd app
+   python -m flask --app app run --port 8080
+   ```
+
+4. Or build and run it as a container:
+
+   ```bash
+   docker build -t homeschool-planner .
+   docker run --rm -p 8080:8080 --env-file .env -e DB_HOST=host.docker.internal homeschool-planner
+   ```
+
+5. Open http://localhost:8080, and check http://localhost:8080/health.
+
+The app creates its tables and loads the demo data the first time it starts.
+
+| `/health` working locally | Docker image built (27 MB) and running with gunicorn |
+|---|---|
+| ![Local health check](docs/screenshots/manual-01-local-health.png) | ![Docker build and run](docs/screenshots/manual-02-docker-run.png) |
+
+---
+
+## Manual build (ClickOps)
+
+Before writing any Terraform, I built the whole stack by hand in the AWS console to understand how each piece fits together. These screenshots show each stage of that build. Once it was working, I tore it all down and rebuilt it with Terraform.
+
+**1. Pushed the image to ECR, tagged with the commit SHA**
+
+![ECR image tagged with commit SHA](docs/screenshots/manual-03-ecr-image.png)
+
+**2. Created a custom VPC with two public and two private subnets across two availability zones**
+
+![VPC resource map](docs/screenshots/manual-04-vpc-resource-map.png)
+
+**3. Created the security group chain**
+
+| ALB: HTTP and HTTPS from the internet | Tasks: port 8080 from the ALB only | Database: port 5432 from the tasks only |
+|---|---|---|
+| ![ALB security group](docs/screenshots/manual-05-alb-sg.png) | ![Tasks security group](docs/screenshots/manual-06-tasks-sg.png) | ![Database security group](docs/screenshots/manual-07-db-sg.png) |
+
+**4. Created RDS, the ECS cluster, task definition and service, and the load balancer. The target group showed the task as healthy**
+
+![Target group healthy](docs/screenshots/manual-08-target-healthy.png)
+
+**5. Added the ACM certificate and the Route 53 record, then confirmed HTTPS and the redirect**
+
+| ACM certificate for tm.labs.farhanatasneem.co.uk | Connection is secure |
+|---|---|
+| ![Certificate](docs/screenshots/manual-09-certificate.png) | ![Connection secure](docs/screenshots/manual-11-app-secure.png) |
+
+`/health` over HTTPS returning `{"status":"ok"}`, and HTTP returning `301 Moved Permanently` to HTTPS:
+
+![HTTPS health check and 301 redirect](docs/screenshots/manual-10-https-redirect.png)
+
+---
+
+## Infrastructure (Terraform)
+
+- **Modules** for each part (VPC, ACM, ALB, RDS, ECS and ECR), wired together in `infra/main.tf`
+- **Remote state** in S3, encrypted, with **native S3 locking** (`use_lockfile = true`), so no DynamoDB table is needed
+- **Custom VPC** (`10.0.0.0/16`) across two availability zones, with public subnets for the load balancer and tasks, and private subnets for the database
+- **HTTPS** with an ACM certificate that Terraform creates and validates through Route 53
+- The **ECS service** uses a deployment circuit breaker with automatic rollback, and Terraform waits until the service is stable before it finishes
+
+Before writing any Terraform, I deployed the whole stack by hand in the AWS console (ClickOps), checked it worked, and then tore it down. Doing it by hand first showed me how the pieces depend on each other, for example that the task needs an execution role that can read the secret, and that the database needs an initial database name. When I wrote the Terraform afterwards, I knew what every resource was for.
+
+**Terraform build evidence**
+
+| First `terraform apply` complete, with the app URL output | VPC created by Terraform |
+|---|---|
+| ![Apply output](docs/screenshots/tf-02-apply-output.png) | ![VPC created](docs/screenshots/tf-01-vpc.png) |
+
+| Certificate created by Terraform | Live site over HTTPS |
+|---|---|
+| ![Terraform certificate](docs/screenshots/tf-04-certificate.png) | ![Connection secure](docs/screenshots/tf-05-connection-secure.png) |
+
+---
+
+## CI/CD pipelines
+
+Every pipeline signs in to AWS using **GitHub OIDC**, so there are no AWS access keys stored in GitHub. The IAM role only trusts this repository's `main` branch and its pull requests.
+
+| Pipeline | Trigger | What it does |
+|---|---|---|
+| **App** (`app.yml`) | Push to `main` that changes `app/` or the `Dockerfile`; manual | Builds the image and pushes it to ECR, tagged with the short commit SHA |
+| **Plan** (`plan.yml`) | Pull request that changes `infra/`; manual | Runs `fmt`, `validate`, `tflint`, a Checkov security scan and `terraform plan`, and shows the results in the job summary |
+| **Deploy** (`deploy.yml`) | After the App pipeline succeeds; push to `main` that changes `infra/`; manual | Runs the checks, plans and applies, then calls `/health` up to 10 times and **fails the pipeline if the app is not healthy** |
+| **Destroy** (`destroy.yml`) | Manual only, and you must type `DESTROY` | Destroys the infra layer and leaves the bootstrap layer alone |
+
+**All four pipelines in the Actions tab**
+
+![All workflow runs](docs/screenshots/pipeline-all-runs.png)
+
+**App pipeline: build and push the image**
+
+| Steps | Job summary showing the pushed image tag |
+|---|---|
+| ![App pipeline](docs/screenshots/pipeline-app.png) | ![App pipeline summary](docs/screenshots/pipeline-app-summary.png) |
+
+**Plan pipeline: checks, Checkov scan and plan on a pull request**
+
+![Plan pipeline on a pull request](docs/screenshots/pipeline-plan.png)
+
+**Deploy pipeline: apply and health check**
+
+| Steps, including the health check | Job summary showing the image, URL and health result |
+|---|---|
+| ![Deploy pipeline](docs/screenshots/pipeline-deploy.png) | ![Deploy pipeline summary](docs/screenshots/pipeline-deploy-summary.png) |
+
+After running the destroy pipeline, I ran Deploy by hand to rebuild the whole infra layer from scratch. It completed in about 9 minutes, with the health check passing:
+
+![Redeploy after destroy](docs/screenshots/pipeline-redeploy.png)
+
+**Destroy pipeline: protected by a typed confirmation**
+
+| Typing anything other than DESTROY stops the run, and nothing is deleted | Typing DESTROY tears down the infra layer |
+|---|---|
+| ![Destroy guard](docs/screenshots/pipeline-destroy-guard.png) | ![Destroy pipeline](docs/screenshots/pipeline-destroy.png) |
+
+---
+
+## Security
+
+- **No hardcoded secrets.** RDS generates the database password and stores it in **Secrets Manager**. ECS injects it into the container when it starts, and the task's execution role can only read that one secret.
+- **No AWS keys in GitHub.** OIDC gives each pipeline run short-lived credentials that last one hour.
+- **Security group chain:** internet to ALB on 80/443, ALB to tasks on 8080 only, and tasks to database on 5432 only. Each layer only accepts traffic from the one before it.
+- **Private database:** RDS is not publicly accessible, and its subnets have no route to the internet.
+- **Hardened container:** a distroless image with no shell or package manager, running as a non-root user.
+- **ECR:** immutable tags and scan on push.
+- **TLS 1.3** security policy on the HTTPS listener, and plain HTTP redirects to HTTPS.
+- **Demo data only** on the public site, with made-up names.
+
+---
+
+## Challenges and what I learned
+
+**1. The `labs.` subdomain returned NXDOMAIN.**
+I had not created the Route 53 hosted zone or added its NS records in Cloudflare, so nothing on the internet knew where `labs.farhanatasneem.co.uk` lived. Creating the zone and adding its four name servers to Cloudflare as NS records fixed it. I learned how one DNS provider can hand a subdomain over to another.
+
+**2. My GitHub token could not push workflow files.**
+The push was rejected because my personal access token was missing the `workflow` scope, which GitHub requires for anything in `.github/workflows`. I created a new token with that scope and cleared the old one from my keychain.
+
+**3. Quotes in `.env` caused a password error locally.**
+I had put quotes around the password in `.env`. Docker kept the quotes as part of the password but my app did not, so the passwords did not match. I removed the quotes and recreated the database container and its volume, because Postgres only sets the password the first time the volume is created.
+
+**4. The system Python ran instead of my virtual environment.**
+Flask could not find my packages because the wrong Python was running. Activating `.venv` and running Flask with `python -m flask` made sure the right Python was used.
+
+**5. A security group name cannot be changed.**
+During ClickOps I made a typo and named a security group `planner-tasks-dg`. AWS does not let you rename a security group, so the typo stayed for the rest of the manual build (you can see it in the tasks security group screenshot in the Manual build section). In Terraform, every name is built from one `project_name` variable, so a typo like this can't creep in. Now I double-check names before I create resources.
+
+**6. The database password was sent as the secret's ARN.**
+In the ECS task definition, I set `DB_PASSWORD` using "Value" instead of "ValueFrom", so the container received the ARN text instead of the real password. Switching to ValueFrom told ECS to fetch the actual value from Secrets Manager.
+
+**7. The default execution role could not read the secret.**
+The console automatically picked `ecsTaskExecutionRole`, which did not have permission to read my database secret, so the task could not start. In Terraform I created my own execution role with permission to read only that one secret.
+
+**8. `database "planner" does not exist`.**
+When I created RDS in the console, I did not set an initial database name, so only the default `postgres` database existed. In Terraform I set `db_name = "planner"` so the database is created with the instance.
+
+**9. DNS caching hid a working record.**
+Route 53 was correct, but my laptop and browser had cached the old "not found" answer for `tm`. I confirmed the record was right by querying the AWS name server directly with `dig`, then cleared my Mac's DNS cache. The terminal below shows the "Could not resolve host" errors, the `dig` check, the cache flush, and then `/health` working:
+
+![DNS troubleshooting](docs/screenshots/manual-10-https-redirect.png)
+
+**10. Ticking a task jumped the page back to the top.**
+After each tick the app redirects back to the page, which always loaded at the top. I fixed it with page anchors: each child's card has an id like `#child-3`, and the redirect goes to that anchor, so the page lands back on the same card.
+
+**11. GitHub Actions could not assume the AWS role.**
+The OIDC sign-in failed because the `sub` claim did not match my trust policy. My repository uses GitHub's newer ID-based format, which includes the owner and repository IDs. I added a temporary step to print the token's claims, then updated the trust policy to match the exact format.
+
+**12. The destroy pipeline failed before it started.**
+The confirmation step ran before the code was checked out, but the job's default working directory was `infra`, which did not exist yet. Setting that step to run in the base folder fixed it.
+
+![Destroy pipeline working directory error](docs/screenshots/challenge-destroy-error.png)
+
+Then it failed again because a few lines had been pasted twice, leaving a stray `exit 1`. Reading the full step log showed exactly which lines were running.
+
+---
+
+## Known trade-offs
+
+The plan pipeline runs Checkov in soft-fail mode, so findings are reported but do not block the build. These are deliberate choices to keep a demo project low-cost:
+
+| Finding | Why I accepted it | What production would do |
+|---|---|---|
+| RDS is single-AZ | Halves the cost for a demo | Multi-AZ with a standby |
+| No deletion protection or final snapshot | So the destroy pipeline can tear everything down cleanly | Turn both on |
+| Short backup retention (1 day) | It only holds demo data | 7 days or more |
+| No ALB access logs | Avoids an extra bucket and cost | Send the logs to S3 |
+| Tasks run in public subnets with a public IP | Avoids a NAT gateway, which costs around £30 a month | Private subnets with NAT or VPC endpoints |
+| The pipeline role has AdministratorAccess | Kept simple while I was building | A least-privilege policy, and a separate read-only role for plan |
+
+Cost was something I kept in mind throughout. The whole stack costs roughly £1.50 a day while it is running, and with the destroy pipeline I only pay for it when I need it. The bootstrap layer that stays up costs only pennies a month.
+
+---
+
+## Future improvements
+
+- A login, so other families could use it with their own data
+- Adding, editing and deleting tasks from inside the app
+- CloudWatch alarms and a dashboard
+- ECS autoscaling
+- A least-privilege IAM policy, and a read-only role for the plan pipeline
+- Running the tasks in private subnets, using VPC endpoints instead of a public IP
