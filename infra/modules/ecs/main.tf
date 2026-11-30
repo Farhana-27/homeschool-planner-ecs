@@ -37,7 +37,7 @@ resource "aws_vpc_security_group_ingress_rule" "db_from_tasks" {
 
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/ecs/${var.name}"
-  retention_in_days = 7
+  retention_in_days = 14
 }
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
