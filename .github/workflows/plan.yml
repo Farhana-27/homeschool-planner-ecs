@@ -64,13 +64,13 @@ jobs:
           tflint --init
           tflint --recursive --minimum-failure-severity=error
 
-      - name: Security scan (Checkov)
+            - name: Security scan (Checkov)
         run: |
-          pip install --quiet checkov
+          pipx install checkov
           checkov -d . --framework terraform --quiet --compact --soft-fail \
-            --output cli --output markdown --output-file-path console,checkov-results
-          echo "### Checkov security scan" >> "$GITHUB_STEP_SUMMARY"
-          cat checkov-results/results_markdown.md >> "$GITHUB_STEP_SUMMARY" || true
+            -o cli -o github_failed_only --output-file-path console,checkov-results
+          echo "### Checkov security scan (failed checks)" >> "$GITHUB_STEP_SUMMARY"
+          cat checkov-results/*.md >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Find the image currently deployed
         id: tag
