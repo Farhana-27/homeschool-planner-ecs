@@ -1,0 +1,91 @@
+name: Plan pipeline
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "!infra/bootstrap/**"
+      - ".github/workflows/plan.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: plan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: eu-west-2
+  ECR_REPOSITORY: homeschool-planner
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  plan:
+    name: Checks, security scan and plan
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Set up tflint
+        uses: terraform-linters/setup-tflint@v4
+
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: tflint
+        run: |
+          tflint --init
+          tflint --recursive --minimum-failure-severity=error
+
+      - name: Security scan (Checkov)
+        run: |
+          pipx install checkov
+          checkov -d . --framework terraform --quiet --compact --soft-fail \
+            -o cli -o github_failed_only --output-file-path console,checkov-results
+          echo "### Checkov security scan (failed checks)" >> "$GITHUB_STEP_SUMMARY"
+          cat checkov-results/*.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Find the image currently deployed
+        id: tag
+        run: |
+          TAG=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+            --filter tagStatus=TAGGED \
+            --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform plan
+        run: |
+          terraform plan -input=false -no-color -lock-timeout=5m \
+            -var="image_tag=${{ steps.tag.outputs.tag }}" | tee plan.txt
+          echo "### Terraform plan" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 40 plan.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
