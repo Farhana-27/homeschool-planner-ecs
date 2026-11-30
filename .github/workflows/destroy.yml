@@ -1,0 +1,79 @@
+name: Destroy pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type DESTROY to delete the infra layer (VPC, ALB, RDS, ECS, DNS)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-infra
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: eu-west-2
+  ECR_REPOSITORY: homeschool-planner
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  destroy:
+    name: Terraform destroy
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Check the confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "DESTROY" ]; then
+            echo "Confirmation was '$CONFIRM', not DESTROY. Nothing has been deleted."
+            exit 1
+          fi
+          echo "Confirmed. Destroying the infra layer."
+
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Sign in to AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Find the current image tag
+        id: tag
+        run: |
+          TAG=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+            --filter tagStatus=TAGGED \
+            --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform destroy
+        run: terraform destroy -auto-approve -input=false -lock-timeout=5m -var="image_tag=${{ steps.tag.outputs.tag }}"
+
+      - name: Job summary
+        run: |
+          echo "### Infra layer destroyed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Removed: VPC, ALB, ACM certificate, RDS, ECS, DNS record" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Kept: state bucket, OIDC role, ECR and images (bootstrap layer)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- To bring it back: Actions → Deploy pipeline → Run workflow" >> "$GITHUB_STEP_SUMMARY"
+          
