@@ -32,38 +32,67 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 ## The Big Four
 
-**1. Who are the users?**
+### 1. What is this app?
 
-Right now the users are me and my household. I use it to plan my four children's lessons, and they can see what they need to do each day. Later on, other homeschooling parents could use it too, which is why I've listed a login as a future improvement.
+A homeschool planner I built for my family. It shows each of my four children's tasks for the day and the week, and I tick them off as they're done.
 
-**2. What problem does it solve?**
+- I'm the user today; the children could use it themselves later.
+- **Today page:** every child's tasks for today, each with a tick box.
+- **Week page:** one child's whole week, with a progress count such as "5 of 26 tasks done this week".
+- Each child has their own plan, and days differ: the older two rotate Maths and Reading lessons, and weekends include sport club.
+- Friday is our "cool day", so the plan has no tasks that day.
+- Ticks are saved in a Postgres database, so they show on any device and survive restarts and redeploys.
+- `/health` returns `{"status":"ok"}` so the load balancer can check the app is alive.
+- The live site uses demo data with made-up names only.
 
-With four children at different stages, from Nursery to Year 3, it is hard to remember who is doing what on which day, and whether it has been done. Paper lists go missing and don't show me progress across the week. The planner gives me one place to see today's tasks for every child, tick them off as they are done, and see each child's whole week at a glance.
+### 2. Why did I choose it?
 
-**3. What does it need to do?**
+It solves a real problem I have. With four children at different stages, I had no single place to track what each one should do each day, so I'd forget what was done and what wasn't.
 
-- Show each child's tasks for today on one page
-- Show one child's full week, day by day
-- Let me tick a task as done, and untick it
-- Save the ticks in a real database, so they are still there after the app restarts or is redeployed, and on any device
-- Be reachable from my phone or laptop over HTTPS on my own domain
-- Have a `/health` endpoint so the load balancer and the pipeline can check it is running
-- Only show demo data on the public site, to protect my children's privacy
+- **Before:** quick checklists in my phone notes or a notebook, which weren't consistent or easy to look back on.
+- Building for my own family means I'll actually use it and can improve it from real experience.
+- I kept it to my family on purpose. A generic app for other families would need logins and separate data for each family, which I've planned as a later step.
+- Because it's my own problem, I can explain every design decision, not just the technology.
 
-**4. How will I know it's working?**
+### 3. Why ECS, and not a VM or Vercel/Netlify?
 
-- `/health` returns exactly `{"status":"ok"}`
-- The deploy pipeline calls `/health` after every deployment and fails if the app is not healthy
-- The ALB target group shows the ECS task as healthy
-- The site loads with the HTTPS padlock, and HTTP redirects to HTTPS
-- If I tick a task, redeploy, and reload the page, the tick is still there
-- The app's logs appear in CloudWatch
+ECS Fargate runs my container without me managing any servers, and AWS gives me the private networking and security my database needs. Vercel and Netlify are built for front ends, and a VM would make me look after the server myself.
+
+| Option | What I'd have to do | Why I didn't choose it |
+|---|---|---|
+| VM (EC2) | Patch the OS, set up the web server, restart the app if it crashes | Too much server maintenance, and no automatic replacement if the app dies |
+| Vercel / Netlify | Very little; they're mostly for front ends and small functions | No control over private subnets or security groups for my Postgres database |
+| **ECS Fargate (chosen)** | Give AWS a container image and a task definition | No servers to manage, plus full AWS networking and security |
+
+**What ECS gives me:**
+
+- **Self-healing:** it checks `/health` through the load balancer and replaces a container that stops responding.
+- **Safe deploys:** rolling updates start the new version before stopping the old one, so the site stays up.
+- **Security:** the database sits in private subnets, only the ECS security group can reach it on port 5432, and the password comes from Secrets Manager, never from the code.
+- **Production practice:** containers, an ALB with HTTPS, Terraform and CI/CD pipelines are how real teams deploy.
+
+**The honest trade-off:** ECS plus a load balancer and RDS costs more than a free hosting tier. For a project that prepares me for DevOps work, that's worth it, and I tear it down when it isn't needed.
+
+### 4. How many users?
+
+Right now, one: me, planning for my four children, so only a handful of visits a day. Later I'd like to open it to around 50 mothers in my homeschooling group.
+
+**Sized for now:**
+
+- One small Fargate task and the smallest RDS database (`db.t4g.micro`), so I'm not paying for capacity I don't use.
+
+**What would change for 50 families:**
+
+- Logins, so each parent signs in.
+- Separate data per family, so no one sees another family's children.
+- More containers when busy, using ECS auto scaling on CPU.
+- A bigger database or a read replica only if usage grew a lot; 50 families is still light traffic.
+
+**How I know it's working:**
 
 | Deploy pipeline health check passed | Target group shows the task as healthy |
 |---|---|
 | ![Deploy summary](docs/screenshots/pipeline-deploy-summary.png) | ![Target healthy](docs/screenshots/tf-03-target-healthy.png) |
-
----
 
 ## Architecture
 
