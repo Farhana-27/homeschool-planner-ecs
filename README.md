@@ -7,8 +7,6 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 **Live site:** https://tm.labs.farhanatasneem.co.uk
 **Health check:** https://tm.labs.farhanatasneem.co.uk/health returns `{"status":"ok"}`
 
-> The public site runs on demo data only, and the children's names in it are made up.
-> To keep costs down, I tear the infrastructure down when it is not being used, so the link may sometimes be offline. It can be brought back with one pipeline run in about 15 minutes.
 
 ![Homeschool Planner - Today page](docs/screenshots/app-today.png)
 
