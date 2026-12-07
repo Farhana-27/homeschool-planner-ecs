@@ -1,6 +1,6 @@
 # Homeschool Planner on AWS ECS Fargate
 
-I homeschool my four children, aged between 2 and 8, and one of my biggest daily struggles is keeping track of what each of them needs to do each day and across the week. Paper lists get lost, and I wanted something I could check on my phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
+This is a recent project that I enjoyed working on where I was part of a team budiling a homeschool planner for a client. This was quite personal to me as I also homeschool. The clients biggest daily struggles were keeping track of what each of the children needs to do each day and across the week. Paper lists get lost, and the client wanted something they could check on their phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
 
 The app is containerised with Docker, runs on AWS ECS Fargate behind an Application Load Balancer, stores its data in Amazon RDS PostgreSQL, and is served over HTTPS on my own domain. All of the infrastructure is written in Terraform and deployed through GitHub Actions, with no AWS keys stored anywhere.
 
@@ -34,25 +34,20 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 ### 1. What is this app?
 
-A homeschool planner I built for my family. It shows each of my four children's tasks for the day and the week, and I tick them off as they're done.
+A homeschool planner built for a client. It shows each of the four children's tasks for the day and the week, and tasks can be ticked off as they're done.
 
-- I'm the user today; the children could use it themselves later.
+- The client is the user today; the children could use it themselves later.
 - **Today page:** every child's tasks for today, each with a tick box.
 - **Week page:** one child's whole week, with a progress count such as "5 of 26 tasks done this week".
 - Each child has their own plan, and days differ: the older two rotate Maths and Reading lessons, and weekends include sport club.
-- Friday is our "cool day", so the plan has no tasks that day.
+- Friday is the "cool day", so the plan has no tasks that day.
 - Ticks are saved in a Postgres database, so they show on any device and survive restarts and redeploys.
 - `/health` returns `{"status":"ok"}` so the load balancer can check the app is alive.
 - The live site uses demo data with made-up names only.
 
 ### 2. Why did I choose it?
 
-It solves a real problem I have. With four children at different stages, I had no single place to track what each one should do each day, so I'd forget what was done and what wasn't.
-
-- **Before:** quick checklists in my phone notes or a notebook, which weren't consistent or easy to look back on.
-- Building for my own family means I'll actually use it and can improve it from real experience.
-- I kept it to my family on purpose. A generic app for other families would need logins and separate data for each family, which I've planned as a later step.
-- Because it's my own problem, I can explain every design decision, not just the technology.
+It solves a real problem the client has. With four children at different stages, they had no single place to track what each one should do each day. 
 
 ### 3. Why ECS, and not a VM or Vercel/Netlify?
 
@@ -75,7 +70,7 @@ ECS Fargate runs my container without me managing any servers, and AWS gives me 
 
 ### 4. How many users?
 
-Right now, one: me, planning for my four children, so only a handful of visits a day. Later I'd like to open it to around 50 mothers in my homeschooling group.
+Right now, one: so only a handful of visits a day. Later I'd like to open it to around 50 mothers in my homeschooling group.
 
 **Sized for now:**
 
