@@ -1,6 +1,6 @@
 # Homeschool Planner on AWS ECS Fargate
 
-This is a recent project that I enjoyed working on where I was part of a team budiling a homeschool planner for a client. This was quite personal to me as I also homeschool. The clients biggest daily struggles were keeping track of what each of the children needs to do each day and across the week. Paper lists get lost, and the client wanted something they could check on their phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
+This is a recent project that I enjoyed working on where I built a homeschool planner. This was quite personal to me as I also homeschool. The biggest daily struggles were keeping track of what each of the children needs to do each day and across the week. Paper lists get lost, and the client wanted something they could check on their phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
 
 The app is containerised with Docker, runs on AWS ECS Fargate behind an Application Load Balancer, stores its data in Amazon RDS PostgreSQL, and is served over HTTPS on my own domain. All of the infrastructure is written in Terraform and deployed through GitHub Actions, with no AWS keys stored anywhere.
 
@@ -34,7 +34,7 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 ### 1. What is this app?
 
-A homeschool planner built for a client. It shows each of the four children's tasks for the day and the week, and tasks can be ticked off as they're done.
+A homeschool planner. It shows each of the four children's tasks for the day and the week, and tasks can be ticked off as they're done.
 
 - The client is the user today; the children could use it themselves later.
 - **Today page:** every child's tasks for today, each with a tick box.
