@@ -105,10 +105,10 @@ Right now, one: so only a handful of visits a day. Later I'd like to open it to 
 
 | Layer | Folder | Contains | Lifetime |
 |---|---|---|---|
-| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository | Created once and never destroyed |
+| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository, Cognito user accounts | Created once and never destroyed |
 | Infra | `infra/` | VPC, subnets, ALB, ACM, ECS, RDS, security groups, Route 53 record | Created by Deploy, removed by Destroy |
 
-I split the infrastructure into two layers so that I can destroy the expensive parts whenever I want without losing anything important. The state file, the Docker images and the role that GitHub Actions uses all live in the bootstrap layer, so after a destroy the deploy pipeline can still rebuild everything straight away.
+I split the infrastructure into two layers so that I can destroy the expensive parts whenever I want without losing anything important. The state file, the Docker images, the user accounts and the role that GitHub Actions uses all live in the bootstrap layer, so after a destroy the deploy pipeline can still rebuild everything straight away.
 
 ---
 
@@ -156,7 +156,7 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 ├── Dockerfile              # Multi-stage build, distroless, non-root
 ├── .dockerignore
 ├── infra/
-│   ├── bootstrap/          # State bucket, OIDC role, ECR (kept permanently)
+│   ├── bootstrap/          # State bucket, OIDC role, ECR, Cognito (kept permanently)
 │   ├── modules/
 │   │   ├── vpc/            # VPC, 2 public + 2 private subnets, IGW, route tables
 │   │   ├── acm/            # Certificate and DNS validation records

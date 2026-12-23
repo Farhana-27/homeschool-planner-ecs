@@ -4,4 +4,8 @@ variable "github_repo" {
   default     = "Farhana-27@219519896/homeschool-planner-ecs@1473585700"
 }
 
-
+variable "email_domain" {
+  description = "Domain verified in SES that login codes are sent from"
+  type        = string
+  default     = "labs.farhanatasneem.co.uk"
+}
