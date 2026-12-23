@@ -22,6 +22,8 @@
   {% endif %}
   <a class="link" href="/week/{{ child.id }}">See {{ child.name }}'s week</a>
 </section>
+{% else %}
+<p class="empty">There are no children in your family yet.</p>
 {% endfor %}
 {% endblock %}
 

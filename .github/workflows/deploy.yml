@@ -20,6 +20,7 @@ env:
   AWS_REGION: eu-west-2
   ECR_REPOSITORY: homeschool-planner
   TF_IN_AUTOMATION: "true"
+  TF_VAR_organiser_email: ${{ secrets.ORGANISER_EMAIL }}
 
 jobs:
   deploy:
@@ -32,6 +33,14 @@ jobs:
         working-directory: infra
 
     steps:
+      - name: Check the organiser email is set
+        working-directory: .
+        run: |
+          if [ -z "$TF_VAR_organiser_email" ]; then
+            echo "Add a repository secret called ORGANISER_EMAIL first, or nobody will be able to log in."
+            exit 1
+          fi
+
       - name: Check out code
         uses: actions/checkout@v4
 

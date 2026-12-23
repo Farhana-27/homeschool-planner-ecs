@@ -87,3 +87,17 @@ variable "desired_count" {
   default     = 1
 }
 
+variable "cognito_user_pool_id" {
+  description = "Cognito user pool holding the planner's accounts"
+  type        = string
+}
+
+variable "cognito_client_id" {
+  description = "Cognito app client the planner logs in with"
+  type        = string
+}
+
+variable "organiser_email" {
+  description = "First person who can log in and invite others"
+  type        = string
+}

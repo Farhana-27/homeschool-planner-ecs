@@ -74,6 +74,34 @@ resource "aws_iam_role_policy" "read_db_secret" {
   policy = data.aws_iam_policy_document.read_db_secret.json
 }
 
+# What the app itself may do in AWS: add and remove people in its own user pool
+
+data "aws_cognito_user_pool" "planner" {
+  user_pool_id = var.cognito_user_pool_id
+}
+
+data "aws_iam_policy_document" "manage_users" {
+  statement {
+    actions = [
+      "cognito-idp:AdminCreateUser",
+      "cognito-idp:AdminSetUserPassword",
+      "cognito-idp:AdminDeleteUser"
+    ]
+    resources = [data.aws_cognito_user_pool.planner.arn]
+  }
+}
+
+resource "aws_iam_role" "task" {
+  name               = "${var.name}-task-role"
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+}
+
+resource "aws_iam_role_policy" "manage_users" {
+  name   = "manage-users"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.manage_users.json
+}
+
 # Running the app
 
 resource "aws_ecs_cluster" "this" {
@@ -87,6 +115,7 @@ resource "aws_ecs_task_definition" "app" {
   cpu                      = var.cpu
   memory                   = var.memory
   execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -106,7 +135,10 @@ resource "aws_ecs_task_definition" "app" {
       environment = [
         { name = "DB_HOST", value = var.db_address },
         { name = "DB_PORT", value = tostring(var.db_port) },
-        { name = "DB_NAME", value = var.db_name }
+        { name = "DB_NAME", value = var.db_name },
+        { name = "COGNITO_USER_POOL_ID", value = var.cognito_user_pool_id },
+        { name = "COGNITO_CLIENT_ID", value = var.cognito_client_id },
+        { name = "ORGANISER_EMAIL", value = var.organiser_email }
       ]
 
       secrets = [

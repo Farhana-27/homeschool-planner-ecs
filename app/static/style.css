@@ -44,3 +44,19 @@ header { flex-direction: column; justify-content: center; gap: 4px; text-align: 
 .child-musa .child-name { color: #ef6c00; }
 .child-musa .tasks button { border-color: #ef6c00; }
 .child-musa .tasks li.done button { background: #ef6c00; }
+
+/* Login and people pages */
+.account { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 16px; color: #cecbf6; font-size: 14px; }
+.account a, .account button { color: #fff; font: inherit; background: none; border: 0; padding: 8px 0; text-decoration: underline; cursor: pointer; }
+.account form { margin: 0; }
+.narrow { max-width: 420px; margin: 24px auto; }
+.form { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+.form label { font-weight: 600; margin-top: 8px; }
+.form input, .form select { font: inherit; padding: 10px 12px; border: 1px solid #8a8880; border-radius: 8px; background: #fff; color: inherit; }
+.button { font: inherit; font-weight: 600; margin-top: 12px; padding: 12px; border: 0; border-radius: 8px; background: #534ab7; color: #fff; cursor: pointer; }
+.plain-button { font: inherit; padding: 8px 12px; border: 1px solid #8a8880; border-radius: 8px; background: #fff; color: #a3261b; white-space: nowrap; cursor: pointer; }
+.error { color: #a3261b; font-weight: 600; }
+.notice { background: #e2f3ec; color: #0b5341; padding: 12px 16px; border-radius: 8px; }
+.people { list-style: none; padding: 0; margin: 0; }
+.people li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1efe8; overflow-wrap: anywhere; }
+.people form { margin: 0; }

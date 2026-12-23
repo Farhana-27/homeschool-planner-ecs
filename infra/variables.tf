@@ -32,3 +32,9 @@ variable "db_snapshot_identifier" {
   type        = string
   default     = null
 }
+
+variable "organiser_email" {
+  description = "First person who can log in and invite others, from the ORGANISER_EMAIL secret in GitHub"
+  type        = string
+  default     = ""
+}

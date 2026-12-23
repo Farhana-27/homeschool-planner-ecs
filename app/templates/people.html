@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>People</h1>
+{% if invited %}
+<p class="notice" role="status">{{ invited }} has been added. Let them know they can log in at <strong>{{ request.host_url }}</strong> with their email address.</p>
+{% endif %}
+<section class="card">
+  <h2>Invite someone</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form" method="post" action="/people">
+    <label for="name">Name</label>
+    <input id="name" name="name" maxlength="80" value="{{ form.name if form }}" required>
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" value="{{ form.email if form }}" required>
+    <label for="family_id">Add to an existing family</label>
+    <select id="family_id" name="family_id">
+      <option value="">No, make a new family</option>
+      {% for family in families %}
+      <option value="{{ family.id }}" {{ 'selected' if form and form.family_id == family.id }}>{{ family.name }}</option>
+      {% endfor %}
+    </select>
+    <label for="new_family">Or name a new family</label>
+    <input id="new_family" name="new_family" maxlength="80" value="{{ form.new_family if form }}">
+    <button class="button" type="submit">Invite</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Who can log in</h2>
+  <ul class="people">
+    {% for person in people %}
+    <li>
+      <div>
+        <strong>{{ person.display_name }}</strong>{% if person.is_organiser %} <span class="subject">Organiser</span>{% endif %}<br>
+        <span class="year">{{ person.email }} · {{ person.family_name }}</span>
+      </div>
+      {% if person.id != g.user.id %}
+      <form method="post" action="/people/{{ person.id }}/remove" onsubmit="return confirm('Remove this person? They will be logged out straight away.')">
+        <button class="plain-button" type="submit" aria-label="Remove {{ person.display_name }}">Remove</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

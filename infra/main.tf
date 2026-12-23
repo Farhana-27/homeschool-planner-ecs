@@ -22,6 +22,15 @@ data "aws_ecr_repository" "app" {
   name = "homeschool-planner"
 }
 
+# Saved by the bootstrap layer, which owns the user accounts
+data "aws_ssm_parameter" "cognito_user_pool_id" {
+  name = "/planner/cognito/user-pool-id"
+}
+
+data "aws_ssm_parameter" "cognito_client_id" {
+  name = "/planner/cognito/client-id"
+}
+
 module "acm" {
   source      = "./modules/acm"
   domain_name = var.domain_name
@@ -59,6 +68,9 @@ module "ecs" {
   db_secret_arn         = module.rds.master_secret_arn
   ecr_repository_url    = data.aws_ecr_repository.app.repository_url
   image_tag             = var.image_tag
+  cognito_user_pool_id  = data.aws_ssm_parameter.cognito_user_pool_id.insecure_value
+  cognito_client_id     = data.aws_ssm_parameter.cognito_client_id.insecure_value
+  organiser_email       = var.organiser_email
 }
 
 resource "aws_route53_record" "app" {

@@ -9,7 +9,14 @@
 <body>
  <header>
   <a class="brand" href="/">Homeschool Planner</a>
-  <span class="demo">Demo data only</span>
+  {% if g.user %}
+  <div class="account">
+    <span>{{ g.user.family_name }}</span>
+    <a href="/">Today</a>
+    {% if g.user.is_organiser %}<a href="/people">People</a>{% endif %}
+    <form method="post" action="/logout"><button type="submit">Log out</button></form>
+  </div>
+  {% endif %}
 </header>
   <main>
     {% block content %}{% endblock %}

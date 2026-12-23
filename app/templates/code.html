@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h1>Check your email</h1>
+  <p>If <strong>{{ email }}</strong> has been invited, a code is on its way. It can take a minute, and it might be in your spam folder.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form" method="post" action="/login/code">
+    <label for="code">Code</label>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus>
+    <button class="button" type="submit">Log in</button>
+  </form>
+  <a class="link" href="/login">Use a different email or get a new code</a>
+</section>
+{% endblock %}

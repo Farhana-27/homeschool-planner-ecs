@@ -34,7 +34,7 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 ### 1. What is this app?
 
-A homeschool planner. It shows each of the four children's tasks for the day and the week, and tasks can be ticked off as they're done.
+A homeschool planner. It shows each child's tasks for the day and the week, and tasks can be ticked off as they're done.
 
 - The client is the user today; the children could use it themselves later.
 - **Today page:** every child's tasks for today, each with a tick box.
@@ -43,7 +43,7 @@ A homeschool planner. It shows each of the four children's tasks for the day and
 - Friday is the "cool day", so the plan has no tasks that day.
 - Ticks are saved in a Postgres database, so they show on any device and survive restarts and redeploys.
 - `/health` returns `{"status":"ok"}` so the load balancer can check the app is alive.
-- The live site uses demo data with made-up names only.
+- People log in with a code sent to their email, and only see their own family.
 
 ### 2. Why did I choose it?
 
@@ -114,6 +114,9 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 
 ## Features
 
+- **Login with an emailed code:** invite-only, with no passwords, using Amazon Cognito and SES
+- **Families:** both parents can log in, and each family only sees its own children and tasks
+- **People page:** the organiser can invite and remove people
 - **Today page:** every child's tasks for today, with tick boxes
 - **Week view:** one child's whole week, day by day
 - Ticks are saved in Postgres, so they survive a redeploy or a container restart
@@ -147,6 +150,8 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 .
 ├── app/
 │   ├── app.py              # Flask routes: /, /week/<id>, /toggle/<id>, /health
+│   ├── auth.py             # Login, logout, inviting people, privacy checks
+│   ├── cognito.py          # Calls to Amazon Cognito
 │   ├── db.py               # Database connection, demo data, queries
 │   ├── alembic.ini         # Alembic settings
 │   ├── migrations/         # Database changes, one file per change
@@ -196,6 +201,9 @@ I split the infrastructure into two layers so that I can destroy the expensive p
    DB_NAME=planner
    DB_USER=planner
    DB_PASSWORD=choose-a-password
+   COGNITO_USER_POOL_ID=from-the-bootstrap-terraform-output
+   COGNITO_CLIENT_ID=from-the-bootstrap-terraform-output
+   ORGANISER_EMAIL=your-email
    ```
 
 2. Start Postgres in Docker:
@@ -345,7 +353,10 @@ After running the destroy pipeline, I ran Deploy by hand to rebuild the whole in
 - **Hardened container:** a distroless image with no shell or package manager, running as a non-root user.
 - **ECR:** immutable tags and scan on push.
 - **TLS 1.3** security policy on the HTTPS listener, and plain HTTP redirects to HTTPS.
-- **Demo data only** on the public site, with made-up names.
+- **Login:** accounts are invite-only and there are no passwords to steal. Codes are limited to five tries, and five requests every 15 minutes. The login page gives the same answer whether or not an email address has been invited.
+- **Family privacy:** every query for children and tasks is limited to the logged-in user's family, so changing a number in the address bar can't reveal another family's data.
+- **Sessions:** cookies can't be read by scripts and are only sent over HTTPS on the live site. The database only stores a hash of each one.
+- **Task role:** the app can only add and remove users in its own Cognito user pool.
 
 ---
 
@@ -414,7 +425,6 @@ Cost was something I kept in mind throughout. The whole stack costs roughly £1.
 
 ## Future improvements
 
-- A login, so other families could use it with their own data
 - Adding, editing and deleting tasks from inside the app
 - CloudWatch alarms and a dashboard
 - ECS autoscaling

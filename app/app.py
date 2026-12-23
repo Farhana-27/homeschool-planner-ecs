@@ -2,13 +2,15 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
-from flask import Flask, abort, jsonify, redirect, render_template, request
+from flask import Flask, abort, g, jsonify, redirect, render_template, request
 
+import auth
 import db
 
 load_dotenv()
 
 app = Flask(__name__)
+app.register_blueprint(auth.bp)
 db.init_db()
 
 LONDON = ZoneInfo("Europe/London")
@@ -27,8 +29,8 @@ def health():
 @app.get("/")
 def today():
     today_date = current_date()
-    children = db.get_children()
-    tasks = db.get_tasks_for_day(today_date.weekday(), today_date)
+    children = db.get_children(g.user["family_id"])
+    tasks = db.get_tasks_for_day(g.user["family_id"], today_date.weekday(), today_date)
     for child in children:
         child["tasks"] = [t for t in tasks if t["child_id"] == child["id"]]
     return render_template(
@@ -41,7 +43,7 @@ def today():
 
 @app.get("/week/<int:child_id>")
 def week(child_id):
-    child = db.get_child(child_id)
+    child = db.get_child(g.user["family_id"], child_id)
     if child is None:
         abort(404)
     today_date = current_date()
@@ -62,10 +64,9 @@ def toggle(task_id):
         on_date = datetime.strptime(request.form["date"], "%Y-%m-%d").date()
     except (KeyError, ValueError):
         abort(400)
-    db.toggle_task(task_id, on_date)
+    if not db.toggle_task(g.user["family_id"], task_id, on_date):
+        abort(404)
     next_url = request.form.get("next", "/")
-    if not next_url.startswith("/") or next_url.startswith("//"):
+    if not next_url.startswith("/") or next_url.startswith(("//", "/\\")):
         next_url = "/"
     return redirect(next_url)
-
-    

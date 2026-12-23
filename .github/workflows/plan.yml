@@ -21,6 +21,7 @@ env:
   AWS_REGION: eu-west-2
   ECR_REPOSITORY: homeschool-planner
   TF_IN_AUTOMATION: "true"
+  TF_VAR_organiser_email: ${{ secrets.ORGANISER_EMAIL }}
 
 jobs:
   plan:
