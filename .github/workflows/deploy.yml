@@ -1,16 +1,6 @@
 name: Deploy pipeline
 
 on:
-  workflow_run:
-    workflows: ["App pipeline"]
-    types: [completed]
-    branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - "infra/**"
-      - "!infra/bootstrap/**"
-      - ".github/workflows/deploy.yml"
   workflow_dispatch:
     inputs:
       image_tag:
@@ -36,7 +26,7 @@ jobs:
     name: Terraform deploy
     runs-on: ubuntu-latest
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-
+    
     defaults:
       run:
         working-directory: infra
