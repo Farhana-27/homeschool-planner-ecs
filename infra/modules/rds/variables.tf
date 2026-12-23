@@ -31,4 +31,8 @@ variable "instance_class" {
   default     = "db.t4g.micro"
 }
 
-
+variable "snapshot_identifier" {
+  description = "Snapshot to restore the database from, or null to start empty"
+  type        = string
+  default     = null
+}

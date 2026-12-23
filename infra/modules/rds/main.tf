@@ -13,6 +13,9 @@ resource "aws_security_group" "db" {
   tags = { Name = "${var.name}-db-sg" }
 }
 
+# Gets a new ID each time the stack is rebuilt, so every final snapshot has a unique name
+resource "terraform_data" "snapshot_suffix" {}
+
 resource "aws_db_instance" "this" {
   identifier     = "${var.name}-db"
   engine         = "postgres"
@@ -35,7 +38,18 @@ resource "aws_db_instance" "this" {
   backup_retention_period    = 1
   auto_minor_version_upgrade = true
   apply_immediately          = true
-  skip_final_snapshot        = true
   deletion_protection        = false
+
+  # Restore from this snapshot when the database is created (null = start empty)
+  snapshot_identifier = var.snapshot_identifier
+
+  # Save the data when the database is destroyed
+  skip_final_snapshot       = false
+  final_snapshot_identifier = "${var.name}-db-final-${substr(terraform_data.snapshot_suffix.id, 0, 8)}"
+
+  lifecycle {
+    # Only used at creation. Without this, a changed value would replace a running database
+    ignore_changes = [snapshot_identifier]
+  }
 }
 

@@ -293,8 +293,8 @@ Every pipeline signs in to AWS using **GitHub OIDC**, so there are no AWS access
 |---|---|---|
 | **App** (`app.yml`) | Push to `main` that changes `app/` or the `Dockerfile`; manual | Builds the image and pushes it to ECR, tagged with the short commit SHA |
 | **Plan** (`plan.yml`) | Pull request that changes `infra/`; manual | Runs `fmt`, `validate`, `tflint`, a Checkov security scan and `terraform plan`, and shows the results in the job summary |
-| **Deploy** (`deploy.yml`) | After the App pipeline succeeds; push to `main` that changes `infra/`; manual | Runs the checks, plans and applies, then calls `/health` up to 10 times and **fails the pipeline if the app is not healthy** |
-| **Destroy** (`destroy.yml`) | Manual only, and you must type `DESTROY` | Destroys the infra layer and leaves the bootstrap layer alone |
+| **Deploy** (`deploy.yml`) | Manual only, so a push can never start a paid deployment | Finds the newest database snapshot, runs the checks, plans and applies, then calls `/health` up to 10 times and **fails the pipeline if the app is not healthy** |
+| **Destroy** (`destroy.yml`) | Manual only, and you must type `DESTROY` | Saves a final database snapshot, destroys the infra layer and leaves the bootstrap layer alone |
 
 **All four pipelines in the Actions tab**
 
@@ -394,7 +394,7 @@ The plan pipeline runs Checkov in soft-fail mode, so findings are reported but d
 | Finding | Why I accepted it | What production would do |
 |---|---|---|
 | RDS is single-AZ | Halves the cost for a demo | Multi-AZ with a standby |
-| No deletion protection or final snapshot | So the destroy pipeline can tear everything down cleanly | Turn both on |
+| No deletion protection | So the destroy pipeline can tear everything down. A final snapshot is saved first and restored on the next deploy | Turn it on |
 | Short backup retention (1 day) | It only holds demo data | 7 days or more |
 | No ALB access logs | Avoids an extra bucket and cost | Send the logs to S3 |
 | Tasks run in public subnets with a public IP | Avoids a NAT gateway, which costs around £30 a month | Private subnets with NAT or VPC endpoints |

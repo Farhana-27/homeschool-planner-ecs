@@ -71,9 +71,17 @@ jobs:
       - name: Terraform destroy
         run: terraform destroy -auto-approve -input=false -lock-timeout=5m -var="image_tag=${{ steps.tag.outputs.tag }}"
 
+      - name: Find the saved database snapshot
+        id: snapshot
+        run: |
+          SNAPSHOT=$(aws rds describe-db-snapshots --snapshot-type manual \
+            --query "sort_by(DBSnapshots[?starts_with(DBSnapshotIdentifier, 'planner-db-final-') && Status=='available'], &SnapshotCreateTime)[-1].DBSnapshotIdentifier" --output text)
+          echo "name=$SNAPSHOT" >> "$GITHUB_OUTPUT"
+
       - name: Job summary
         run: |
           echo "### Infra layer destroyed" >> "$GITHUB_STEP_SUMMARY"
           echo "- Removed: VPC, ALB, ACM certificate, RDS, ECS, DNS record" >> "$GITHUB_STEP_SUMMARY"
           echo "- Kept: state bucket, OIDC role, ECR and images (bootstrap layer)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Newest database snapshot: \`${{ steps.snapshot.outputs.name }}\` (delete older ones in RDS when no longer needed)" >> "$GITHUB_STEP_SUMMARY"
           echo "- To bring it back: Actions → Deploy pipeline → Run workflow" >> "$GITHUB_STEP_SUMMARY"

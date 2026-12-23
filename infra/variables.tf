@@ -27,3 +27,8 @@ variable "image_tag" {
   type        = string
 }
 
+variable "db_snapshot_identifier" {
+  description = "Snapshot to restore the database from, found by the deploy pipeline"
+  type        = string
+  default     = null
+}
