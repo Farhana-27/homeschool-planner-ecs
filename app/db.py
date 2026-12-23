@@ -1,41 +1,32 @@
 import os
+from pathlib import Path
 
 import psycopg
+from alembic import command
+from alembic.config import Config
 from psycopg.rows import dict_row
+
+ALEMBIC_INI = Path(__file__).parent / "alembic.ini"
+
+
+def connection_settings():
+    return {
+        "host": os.environ.get("DB_HOST", "localhost"),
+        "port": os.environ.get("DB_PORT", "5432"),
+        "dbname": os.environ.get("DB_NAME", "planner"),
+        "user": os.environ.get("DB_USER", "planner"),
+        "password": os.environ["DB_PASSWORD"],
+    }
 
 
 def get_connection():
-    return psycopg.connect(
-        host=os.environ.get("DB_HOST", "localhost"),
-        port=os.environ.get("DB_PORT", "5432"),
-        dbname=os.environ.get("DB_NAME", "planner"),
-        user=os.environ.get("DB_USER", "planner"),
-        password=os.environ["DB_PASSWORD"],
-        row_factory=dict_row,
-    )
+    return psycopg.connect(**connection_settings(), row_factory=dict_row)
 
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS children (
-    id SERIAL PRIMARY KEY,
-    name TEXT NOT NULL,
-    year_group TEXT NOT NULL
-);
+def get_migration_connection():
+    return psycopg.connect(**connection_settings())
 
-CREATE TABLE IF NOT EXISTS tasks (
-    id SERIAL PRIMARY KEY,
-    child_id INTEGER NOT NULL REFERENCES children(id) ON DELETE CASCADE,
-    day_of_week SMALLINT NOT NULL CHECK (day_of_week BETWEEN 0 AND 6),
-    subject TEXT NOT NULL,
-    title TEXT NOT NULL
-);
 
-CREATE TABLE IF NOT EXISTS completions (
-    task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    done_on DATE NOT NULL,
-    PRIMARY KEY (task_id, done_on)
-);
-"""
 DEMO_CHILDREN = [
     ("Marwa", "Year 3"),
     ("Adam", "Year 1"),
@@ -122,9 +113,9 @@ DEMO_TASKS = {
 
 
 def init_db():
+    command.upgrade(Config(str(ALEMBIC_INI)), "head")
     with get_connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(1)")
-        conn.execute(SCHEMA)
         has_children = conn.execute("SELECT 1 FROM children LIMIT 1").fetchone()
         if has_children is None:
             seed_demo_data(conn)

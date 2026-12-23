@@ -132,7 +132,7 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 | Area | Tools |
 |---|---|
 | App | Python 3.11, Flask, gunicorn, psycopg 3 |
-| Database | PostgreSQL 17 (Docker locally, Amazon RDS in AWS) |
+| Database | PostgreSQL 17 (Docker locally, Amazon RDS in AWS), Alembic migrations |
 | Container | Multi-stage Dockerfile, distroless non-root runtime image (about 27 MB) |
 | AWS | VPC, ALB, ECS Fargate, ECR, RDS, ACM, Route 53, Secrets Manager, CloudWatch Logs, IAM, S3 |
 | Infrastructure as code | Terraform with modules, S3 remote backend with native state locking |
@@ -147,7 +147,9 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 .
 ├── app/
 │   ├── app.py              # Flask routes: /, /week/<id>, /toggle/<id>, /health
-│   ├── db.py               # Database connection, schema, demo data, queries
+│   ├── db.py               # Database connection, demo data, queries
+│   ├── alembic.ini         # Alembic settings
+│   ├── migrations/         # Database changes, one file per change
 │   ├── requirements.txt
 │   ├── templates/          # base.html, today.html, week.html
 │   └── static/style.css
@@ -221,7 +223,13 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 
 5. Open http://localhost:8080, and check http://localhost:8080/health.
 
-The app creates its tables and loads the demo data the first time it starts.
+The app runs any new database migrations each time it starts, and loads the demo data if the database is empty.
+
+**Changing the database:** create a new migration from the `app/` folder, write the SQL in the file it creates, then restart the app. Never edit a migration that has already been deployed.
+
+```bash
+alembic revision -m "add families table"
+```
 
 | `/health` working locally | Docker image built (27 MB) and running with gunicorn |
 |---|---|
