@@ -1,5 +1,5 @@
 """Adding, editing and deleting children and tasks."""
-from flask import Blueprint, abort, g, redirect, render_template, request
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request
 
 import db
 from dates import DAY_NAMES, parse_date
@@ -139,6 +139,7 @@ def add_task():
         return task_page(task, back, error)
     if not db.add_task(g.user["family_id"], task):
         abort(404)
+    current_app.logger.info("Task added")
     return redirect(back)
 
 

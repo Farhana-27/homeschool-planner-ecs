@@ -73,6 +73,16 @@ module "ecs" {
   organiser_email       = var.organiser_email
 }
 
+module "alarms" {
+  source                  = "./modules/alarms"
+  name                    = var.project_name
+  alb_arn_suffix          = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.target_group_arn_suffix
+  db_identifier           = module.rds.db_identifier
+  cluster_name            = module.ecs.cluster_name
+  service_name            = module.ecs.service_name
+}
+
 resource "aws_route53_record" "app" {
   zone_id = data.aws_route53_zone.labs.zone_id
   name    = var.domain_name

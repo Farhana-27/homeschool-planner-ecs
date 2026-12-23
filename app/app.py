@@ -13,6 +13,7 @@ from editing import safe_next
 load_dotenv()
 
 app = Flask(__name__)
+app.logger.setLevel("INFO")
 app.register_blueprint(auth.bp)
 app.register_blueprint(editing.bp)
 app.register_blueprint(events.bp)
@@ -72,6 +73,9 @@ def toggle(task_id):
     on_date = parse_date(request.form.get("date"))
     if on_date is None:
         abort(400)
-    if not db.toggle_task(g.user["family_id"], task_id, on_date):
+    result = db.toggle_task(g.user["family_id"], task_id, on_date)
+    if result is None:
         abort(404)
+    if result == "ticked":
+        app.logger.info("Task ticked")
     return redirect(safe_next(request.form.get("next")))

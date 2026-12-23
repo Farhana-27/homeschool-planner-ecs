@@ -152,7 +152,7 @@ def check_code():
     user_id = db.create_session(hash_token(token), email, cognito_sub, SESSION_DAYS)
     if user_id is None:
         return redirect(url_for("auth.login"))
-    current_app.logger.warning("Login succeeded: user %s", user_id)
+    current_app.logger.info("Login succeeded: user %s", user_id)
     response = make_response(redirect("/"))
     set_cookie(response, SESSION_COOKIE, token, SESSION_DAYS * 24 * 60 * 60)
     response.delete_cookie(LOGIN_COOKIE)

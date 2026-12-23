@@ -9,3 +9,20 @@ variable "email_domain" {
   type        = string
   default     = "labs.farhanatasneem.co.uk"
 }
+
+variable "alert_email" {
+  description = "Where alarm emails go. Set in terraform.tfvars, which Git ignores"
+  type        = string
+}
+
+variable "grafana_account_id" {
+  description = "Grafana Labs' own AWS account, shown on the CloudWatch data source page in Grafana"
+  type        = string
+  default     = "008923505280"
+}
+
+variable "grafana_external_id" {
+  description = "External ID from the same page. Set in terraform.tfvars, or leave empty to skip Grafana"
+  type        = string
+  default     = ""
+}

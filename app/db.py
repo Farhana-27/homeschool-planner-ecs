@@ -214,7 +214,7 @@ def get_week_for_child(child_id, week_start):
 
 
 def toggle_task(family_id, task_id, on_date):
-    """Tick or untick a task. Returns False if this family has no such task on that date."""
+    """Tick or untick a task. Returns None if this family has no such task on that date."""
     with get_connection() as conn:
         planned = conn.execute(
             """
@@ -225,17 +225,18 @@ def toggle_task(family_id, task_id, on_date):
             (task_id, family_id, on_date, on_date.weekday()),
         ).fetchone()
         if planned is None:
-            return False
+            return None
         removed = conn.execute(
             "DELETE FROM completions WHERE task_id = %s AND done_on = %s RETURNING task_id",
             (task_id, on_date),
         ).fetchone()
-        if removed is None:
-            conn.execute(
-                "INSERT INTO completions (task_id, done_on) VALUES (%s, %s) ON CONFLICT DO NOTHING",
-                (task_id, on_date),
-            )
-        return True
+        if removed is not None:
+            return "unticked"
+        conn.execute(
+            "INSERT INTO completions (task_id, done_on) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (task_id, on_date),
+        )
+        return "ticked"
 
 
 # Editing. Each of these checks the family, and returns None or False if it doesn't match.

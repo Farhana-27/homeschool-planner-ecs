@@ -105,8 +105,8 @@ Right now, one: so only a handful of visits a day. Later I'd like to open it to 
 
 | Layer | Folder | Contains | Lifetime |
 |---|---|---|---|
-| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository, Cognito user accounts | Created once and never destroyed |
-| Infra | `infra/` | VPC, subnets, ALB, ACM, ECS, RDS, security groups, Route 53 record | Created by Deploy, removed by Destroy |
+| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository, Cognito user accounts, logs, alert emails, Grafana access | Created once and never destroyed |
+| Infra | `infra/` | VPC, subnets, ALB, ACM, ECS, RDS, security groups, Route 53 record, CloudWatch alarms | Created by Deploy, removed by Destroy |
 
 I split the infrastructure into two layers so that I can destroy the expensive parts whenever I want without losing anything important. The state file, the Docker images, the user accounts and the role that GitHub Actions uses all live in the bootstrap layer, so after a destroy the deploy pipeline can still rebuild everything straight away.
 
@@ -166,13 +166,14 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 ├── Dockerfile              # Multi-stage build, distroless, non-root
 ├── .dockerignore
 ├── infra/
-│   ├── bootstrap/          # State bucket, OIDC role, ECR, Cognito (kept permanently)
+│   ├── bootstrap/          # State bucket, OIDC role, ECR, Cognito, monitoring (kept permanently)
 │   ├── modules/
 │   │   ├── vpc/            # VPC, 2 public + 2 private subnets, IGW, route tables
 │   │   ├── acm/            # Certificate and DNS validation records
 │   │   ├── alb/            # Load balancer, target group, listeners, ALB SG
 │   │   ├── rds/            # Postgres, subnet group, DB SG
 │   │   ├── ecs/            # Cluster, task definition, service, tasks SG, IAM, logs
+│   │   ├── alarms/         # CloudWatch alarms
 │   │   └── ecr/            # Repository and lifecycle policy (used by bootstrap)
 │   ├── main.tf             # Wires the modules together
 │   ├── variables.tf
@@ -430,7 +431,6 @@ Cost was something I kept in mind throughout. The whole stack costs roughly £1.
 
 ## Future improvements
 
-- CloudWatch alarms and a dashboard
 - ECS autoscaling
 - A least-privilege IAM policy, and a read-only role for the plan pipeline
 - Running the tasks in private subnets, using VPC endpoints instead of a public IP

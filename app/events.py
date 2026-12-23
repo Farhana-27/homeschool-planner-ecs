@@ -2,7 +2,7 @@
 import calendar
 from datetime import date, time, timedelta
 
-from flask import Blueprint, abort, g, redirect, render_template, request
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request
 
 import db
 from dates import DAY_NAMES, current_date, parse_date
@@ -137,6 +137,7 @@ def add_event():
     if error:
         return event_page(event, True, error)
     db.add_event(g.user["id"], event)
+    current_app.logger.info("Event added")
     return redirect(month_link(event["starts_on"]))
 
 

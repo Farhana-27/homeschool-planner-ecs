@@ -35,9 +35,9 @@ resource "aws_vpc_security_group_ingress_rule" "db_from_tasks" {
 
 # IAM and logs
 
-resource "aws_cloudwatch_log_group" "app" {
-  name              = "/ecs/${var.name}"
-  retention_in_days = 14
+# Created by the bootstrap layer, so the logs are still there after a destroy
+data "aws_cloudwatch_log_group" "app" {
+  name = "/ecs/${var.name}"
 }
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
@@ -149,7 +149,7 @@ resource "aws_ecs_task_definition" "app" {
       logConfiguration = {
         logDriver = "awslogs"
         options = {
-          awslogs-group         = aws_cloudwatch_log_group.app.name
+          awslogs-group         = data.aws_cloudwatch_log_group.app.name
           awslogs-region        = var.aws_region
           awslogs-stream-prefix = "ecs"
         }
