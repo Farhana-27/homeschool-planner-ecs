@@ -28,10 +28,10 @@ def get_migration_connection():
 
 
 DEMO_CHILDREN = [
-    ("Marwa", "Year 3"),
-    ("Adam", "Year 1"),
-    ("Yusuf", "Reception"),
-    ("Musa", "Nursery"),
+    ("Marwa", "Year 3", "purple"),
+    ("Adam", "Year 1", "blue"),
+    ("Yusuf", "Reception", "green"),
+    ("Musa", "Nursery", "orange"),
 ]
 
 # Marwa (Year 3)
@@ -146,23 +146,28 @@ def seed_demo_data(conn):
     family = conn.execute(
         "INSERT INTO families (name) VALUES ('Demo family') RETURNING id"
     ).fetchone()
-    for name, year_group in DEMO_CHILDREN:
+    for name, year_group, colour in DEMO_CHILDREN:
         child = conn.execute(
-            "INSERT INTO children (family_id, name, year_group) VALUES (%s, %s, %s) RETURNING id",
-            (family["id"], name, year_group),
+            "INSERT INTO children (family_id, name, year_group, colour)"
+            " VALUES (%s, %s, %s, %s) RETURNING id",
+            (family["id"], name, year_group, colour),
         ).fetchone()
+        # Collect the days for each task, so a weekly task is saved once
+        days = {}
         for day_name, day_tasks in DEMO_TASKS[name].items():
-            for subject, title in day_tasks:
-                conn.execute(
-                    "INSERT INTO tasks (child_id, day_of_week, subject, title) VALUES (%s, %s, %s, %s)",
-                    (child["id"], DAY_NUMBERS[day_name], subject, title),
-                )
+            for task in day_tasks:
+                days.setdefault(task, []).append(DAY_NUMBERS[day_name])
+        for (subject, title), day_numbers in days.items():
+            conn.execute(
+                "INSERT INTO tasks (child_id, subject, title, days) VALUES (%s, %s, %s, %s)",
+                (child["id"], subject, title, day_numbers),
+            )
 
 
 def get_children(family_id):
     with get_connection() as conn:
         return conn.execute(
-            "SELECT id, name, year_group FROM children WHERE family_id = %s ORDER BY id",
+            "SELECT id, name, year_group, colour FROM children WHERE family_id = %s ORDER BY id",
             (family_id,),
         ).fetchall()
 
@@ -170,24 +175,24 @@ def get_children(family_id):
 def get_child(family_id, child_id):
     with get_connection() as conn:
         return conn.execute(
-            "SELECT id, name, year_group FROM children WHERE id = %s AND family_id = %s",
+            "SELECT id, name, year_group, colour FROM children WHERE id = %s AND family_id = %s",
             (child_id, family_id),
         ).fetchone()
 
 
-def get_tasks_for_day(family_id, day_of_week, on_date):
+def get_tasks_for_day(family_id, on_date):
     with get_connection() as conn:
         return conn.execute(
             """
             SELECT t.id, t.child_id, t.subject, t.title,
                    (c.task_id IS NOT NULL) AS done
             FROM tasks t
-            JOIN children ch ON ch.id = t.child_id AND ch.family_id = %s
-            LEFT JOIN completions c ON c.task_id = t.id AND c.done_on = %s
-            WHERE t.day_of_week = %s
+            JOIN children ch ON ch.id = t.child_id AND ch.family_id = %(family_id)s
+            LEFT JOIN completions c ON c.task_id = t.id AND c.done_on = %(on_date)s
+            WHERE t.once_on = %(on_date)s OR %(day)s = ANY(t.days)
             ORDER BY t.child_id, t.id
             """,
-            (family_id, on_date, day_of_week),
+            {"family_id": family_id, "on_date": on_date, "day": on_date.weekday()},
         ).fetchall()
 
 
@@ -195,30 +200,31 @@ def get_week_for_child(child_id, week_start):
     with get_connection() as conn:
         return conn.execute(
             """
-            SELECT t.id, t.day_of_week, t.subject, t.title,
+            SELECT t.id, t.subject, t.title, %(start)s::date + d.day AS on_date,
                    (c.task_id IS NOT NULL) AS done
-            FROM tasks t
+            FROM generate_series(0, 6) AS d(day)
+            JOIN tasks t ON t.once_on = %(start)s::date + d.day OR d.day = ANY(t.days)
             LEFT JOIN completions c
-              ON c.task_id = t.id AND c.done_on = %s::date + t.day_of_week
-            WHERE t.child_id = %s
-            ORDER BY t.day_of_week, t.id
+              ON c.task_id = t.id AND c.done_on = %(start)s::date + d.day
+            WHERE t.child_id = %(child_id)s
+            ORDER BY d.day, t.id
             """,
-            (week_start, child_id),
+            {"start": week_start, "child_id": child_id},
         ).fetchall()
 
 
 def toggle_task(family_id, task_id, on_date):
-    """Tick or untick a task. Returns False if it isn't one of this family's tasks."""
+    """Tick or untick a task. Returns False if this family has no such task on that date."""
     with get_connection() as conn:
-        owned = conn.execute(
+        planned = conn.execute(
             """
             SELECT 1 FROM tasks t
             JOIN children ch ON ch.id = t.child_id
-            WHERE t.id = %s AND ch.family_id = %s
+            WHERE t.id = %s AND ch.family_id = %s AND (t.once_on = %s OR %s = ANY(t.days))
             """,
-            (task_id, family_id),
+            (task_id, family_id, on_date, on_date.weekday()),
         ).fetchone()
-        if owned is None:
+        if planned is None:
             return False
         removed = conn.execute(
             "DELETE FROM completions WHERE task_id = %s AND done_on = %s RETURNING task_id",
@@ -226,10 +232,97 @@ def toggle_task(family_id, task_id, on_date):
         ).fetchone()
         if removed is None:
             conn.execute(
-                "INSERT INTO completions (task_id, done_on) VALUES (%s, %s)",
+                "INSERT INTO completions (task_id, done_on) VALUES (%s, %s) ON CONFLICT DO NOTHING",
                 (task_id, on_date),
             )
         return True
+
+
+# Editing. Each of these checks the family, and returns None or False if it doesn't match.
+
+def add_child(family_id, child):
+    with get_connection() as conn:
+        return conn.execute(
+            "INSERT INTO children (family_id, name, year_group, colour)"
+            " VALUES (%s, %s, %s, %s) RETURNING id",
+            (family_id, child["name"], child["year_group"], child["colour"]),
+        ).fetchone()["id"]
+
+
+def update_child(family_id, child_id, child):
+    with get_connection() as conn:
+        return conn.execute(
+            "UPDATE children SET name = %s, year_group = %s, colour = %s"
+            " WHERE id = %s AND family_id = %s",
+            (child["name"], child["year_group"], child["colour"], child_id, family_id),
+        ).rowcount == 1
+
+
+def delete_child(family_id, child_id):
+    with get_connection() as conn:
+        return conn.execute(
+            "DELETE FROM children WHERE id = %s AND family_id = %s", (child_id, family_id)
+        ).rowcount == 1
+
+
+def get_subjects(family_id):
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT t.subject FROM tasks t JOIN children ch ON ch.id = t.child_id"
+            " WHERE ch.family_id = %s ORDER BY t.subject",
+            (family_id,),
+        ).fetchall()
+        return [row["subject"] for row in rows]
+
+
+def get_task(family_id, task_id):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT t.id, t.child_id, t.subject, t.title, t.days, t.once_on
+            FROM tasks t JOIN children ch ON ch.id = t.child_id
+            WHERE t.id = %s AND ch.family_id = %s
+            """,
+            (task_id, family_id),
+        ).fetchone()
+
+
+def add_task(family_id, task):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            INSERT INTO tasks (child_id, subject, title, days, once_on)
+            SELECT id, %(subject)s, %(title)s, %(days)s::smallint[], %(once_on)s::date
+            FROM children WHERE id = %(child_id)s AND family_id = %(family_id)s
+            """,
+            {**task, "family_id": family_id},
+        ).rowcount == 1
+
+
+def update_task(family_id, task_id, task):
+    # Both the task and the child it is being given to must belong to the family
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            UPDATE tasks t
+            SET child_id = new.id, subject = %(subject)s, title = %(title)s,
+                days = %(days)s::smallint[], once_on = %(once_on)s::date
+            FROM children old, children new
+            WHERE t.id = %(task_id)s
+              AND old.id = t.child_id AND old.family_id = %(family_id)s
+              AND new.id = %(child_id)s AND new.family_id = %(family_id)s
+            """,
+            {**task, "task_id": task_id, "family_id": family_id},
+        ).rowcount == 1
+
+
+def delete_task(family_id, task_id):
+    with get_connection() as conn:
+        return conn.execute(
+            "DELETE FROM tasks t USING children ch"
+            " WHERE t.id = %s AND ch.id = t.child_id AND ch.family_id = %s",
+            (task_id, family_id),
+        ).rowcount == 1
 
 
 def user_exists(email):

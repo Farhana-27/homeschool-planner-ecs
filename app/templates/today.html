@@ -1,29 +1,25 @@
 {% extends "base.html" %}
+{% from "task_list.html" import task_list %}
 {% block content %}
 <h1><span class="day-bubble day-{{ day_name|lower }}">{{ day_name }}</span></h1>
 {% for child in children %}
-<section class="card child-{{ child.name|lower }}" id="child-{{ child.id }}"> 
-<h2><span class="child-name">{{ child.name }}</span> <span class="year">{{ child.year_group }}</span></h2>  {% if child.tasks %}
-  <ul class="tasks">
-    {% for task in child.tasks %}
-    <li class="{{ 'done' if task.done }}">
-      <form method="post" action="/toggle/{{ task.id }}">
-        <input type="hidden" name="date" value="{{ today.isoformat() }}">
-        <input type="hidden" name="next" value="/#child-{{ child.id }}">
-        <button type="submit" aria-label="Tick {{ task.title }}">{{ '✓' if task.done }}</button>
-      </form>
-      <span class="subject">{{ task.subject }}</span>
-      <span>{{ task.title }}</span>
-    </li>
-    {% endfor %}
-  </ul>
+<section class="card colour-{{ child.colour }}" id="child-{{ child.id }}">
+  <div class="card-head">
+    <h2><span class="child-name">{{ child.name }}</span> <span class="year">{{ child.year_group }}</span></h2>
+    <a class="link" href="/children/{{ child.id }}/edit" aria-label="Edit {{ child.name }}">Edit</a>
+  </div>
+  {% if child.tasks %}
+  {{ task_list(child.tasks, today, "/#child-%d"|format(child.id)) }}
   {% else %}
   <p class="empty">No tasks today.</p>
   {% endif %}
-  <a class="link" href="/week/{{ child.id }}">See {{ child.name }}'s week</a>
+  <div class="card-links">
+    <a class="link" href="/tasks/new?child={{ child.id }}&amp;date={{ today.isoformat() }}">Add a task</a>
+    <a class="link" href="/week/{{ child.id }}">See {{ child.name }}'s week</a>
+  </div>
 </section>
 {% else %}
 <p class="empty">There are no children in your family yet.</p>
 {% endfor %}
+<a class="button" href="/children/new">Add a child</a>
 {% endblock %}
-

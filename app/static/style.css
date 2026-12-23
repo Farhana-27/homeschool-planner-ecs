@@ -29,21 +29,29 @@ header { flex-direction: column; justify-content: center; gap: 4px; text-align: 
 
 .child-name { font-weight: 600; }
 
-.child-marwa .child-name { color: #7b1fa2; }
-.child-marwa .tasks button { border-color: #7b1fa2; }
-.child-marwa .tasks li.done button { background: #7b1fa2; }
+.colour-purple .child-name, .colour-purple.child-name { color: #7b1fa2; }
+.colour-purple .tasks button { border-color: #7b1fa2; }
+.colour-purple .tasks li.done button { background: #7b1fa2; }
 
-.child-adam .child-name { color: #1565c0; }
-.child-adam .tasks button { border-color: #1565c0; }
-.child-adam .tasks li.done button { background: #1565c0; }
+.colour-blue .child-name, .colour-blue.child-name { color: #1565c0; }
+.colour-blue .tasks button { border-color: #1565c0; }
+.colour-blue .tasks li.done button { background: #1565c0; }
 
-.child-yusuf .child-name { color: #2e7d32; }
-.child-yusuf .tasks button { border-color: #2e7d32; }
-.child-yusuf .tasks li.done button { background: #2e7d32; }
+.colour-green .child-name, .colour-green.child-name { color: #2e7d32; }
+.colour-green .tasks button { border-color: #2e7d32; }
+.colour-green .tasks li.done button { background: #2e7d32; }
 
-.child-musa .child-name { color: #ef6c00; }
-.child-musa .tasks button { border-color: #ef6c00; }
-.child-musa .tasks li.done button { background: #ef6c00; }
+.colour-orange .child-name, .colour-orange.child-name { color: #c25100; }
+.colour-orange .tasks button { border-color: #c25100; }
+.colour-orange .tasks li.done button { background: #c25100; }
+
+.colour-pink .child-name, .colour-pink.child-name { color: #c2185b; }
+.colour-pink .tasks button { border-color: #c2185b; }
+.colour-pink .tasks li.done button { background: #c2185b; }
+
+.colour-teal .child-name, .colour-teal.child-name { color: #00796b; }
+.colour-teal .tasks button { border-color: #00796b; }
+.colour-teal .tasks li.done button { background: #00796b; }
 
 /* Login and people pages */
 .account { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 16px; color: #cecbf6; font-size: 14px; }
@@ -60,3 +68,17 @@ header { flex-direction: column; justify-content: center; gap: 4px; text-align: 
 .people { list-style: none; padding: 0; margin: 0; }
 .people li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1efe8; overflow-wrap: anywhere; }
 .people form { margin: 0; }
+
+/* Editing children and tasks */
+.card-head, .card-links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
+.card-head .link, .card-links .link, .tasks .link { padding: 8px 0; }
+.task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+a.button { display: block; text-align: center; text-decoration: none; }
+.form fieldset { border: 0; padding: 0; margin: 8px 0 0; min-width: 0; }
+.form legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.form .choice { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid #8a8880; border-radius: 8px; font-weight: 400; cursor: pointer; }
+.form .choice:has(:checked) { border-color: #534ab7; background: #eeedfe; }
+.once-only { display: none; flex-direction: column; gap: 6px; }
+.task-form:has(#once:checked) .once-only { display: flex; }
+.task-form:has(#once:checked) .weekly-only { display: none; }

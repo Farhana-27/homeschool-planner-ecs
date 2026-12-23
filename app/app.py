@@ -6,15 +6,17 @@ from flask import Flask, abort, g, jsonify, redirect, render_template, request
 
 import auth
 import db
+import editing
+from editing import DAY_NAMES, parse_date, safe_next
 
 load_dotenv()
 
 app = Flask(__name__)
 app.register_blueprint(auth.bp)
+app.register_blueprint(editing.bp)
 db.init_db()
 
 LONDON = ZoneInfo("Europe/London")
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def current_date():
@@ -30,7 +32,7 @@ def health():
 def today():
     today_date = current_date()
     children = db.get_children(g.user["family_id"])
-    tasks = db.get_tasks_for_day(g.user["family_id"], today_date.weekday(), today_date)
+    tasks = db.get_tasks_for_day(g.user["family_id"], today_date)
     for child in children:
         child["tasks"] = [t for t in tasks if t["child_id"] == child["id"]]
     return render_template(
@@ -46,27 +48,33 @@ def week(child_id):
     child = db.get_child(g.user["family_id"], child_id)
     if child is None:
         abort(404)
-    today_date = current_date()
-    week_start = today_date - timedelta(days=today_date.weekday())
+    chosen = parse_date(request.args.get("date")) or current_date()
+    week_start = chosen - timedelta(days=chosen.weekday())
     tasks = db.get_week_for_child(child_id, week_start)
     days = []
     for number, name in enumerate(DAY_NAMES):
-        day_tasks = [t for t in tasks if t["day_of_week"] == number]
-        if day_tasks:
-            days.append({"name": name, "date": week_start + timedelta(days=number), "tasks": day_tasks})
-    done = sum(1 for t in tasks if t["done"])
-    return render_template("week.html", child=child, days=days, done=done, total=len(tasks))
+        on_date = week_start + timedelta(days=number)
+        days.append({
+            "name": name,
+            "date": on_date,
+            "tasks": [t for t in tasks if t["on_date"] == on_date],
+        })
+    return render_template(
+        "week.html",
+        child=child,
+        days=days,
+        done=sum(1 for t in tasks if t["done"]),
+        total=len(tasks),
+        previous_week=week_start - timedelta(days=7),
+        next_week=week_start + timedelta(days=7),
+    )
 
 
 @app.post("/toggle/<int:task_id>")
 def toggle(task_id):
-    try:
-        on_date = datetime.strptime(request.form["date"], "%Y-%m-%d").date()
-    except (KeyError, ValueError):
+    on_date = parse_date(request.form.get("date"))
+    if on_date is None:
         abort(400)
     if not db.toggle_task(g.user["family_id"], task_id, on_date):
         abort(404)
-    next_url = request.form.get("next", "/")
-    if not next_url.startswith("/") or next_url.startswith(("//", "/\\")):
-        next_url = "/"
-    return redirect(next_url)
+    return redirect(safe_next(request.form.get("next")))

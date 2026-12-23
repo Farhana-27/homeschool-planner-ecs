@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="link" href="/">&larr; Back to today</a>
+<section class="card">
+  <h1>{{ 'Edit child' if child.id else 'Add a child' }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form" method="post">
+    <label for="name">Name or nickname</label>
+    <input id="name" name="name" maxlength="60" value="{{ child.name or '' }}" required>
+    <label for="year_group">Year group (optional)</label>
+    <input id="year_group" name="year_group" maxlength="40" value="{{ child.year_group or '' }}">
+    <fieldset>
+      <legend>Colour</legend>
+      <div class="choices">
+        {% for colour in colours %}
+        <label class="choice colour-{{ colour }}"><input type="radio" name="colour" value="{{ colour }}" {{ 'checked' if child.colour == colour }}> <span class="child-name">{{ colour|capitalize }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <button class="button" type="submit">Save</button>
+  </form>
+  {% if child.id %}
+  <form method="post" action="/children/{{ child.id }}/delete" onsubmit="return confirm('Delete this child and all of their tasks and ticks? This cannot be undone.')">
+    <button class="plain-button" type="submit">Delete child</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

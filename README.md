@@ -118,7 +118,8 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 - **Families:** both parents can log in, and each family only sees its own children and tasks
 - **People page:** the organiser can invite and remove people
 - **Today page:** every child's tasks for today, with tick boxes
-- **Week view:** one child's whole week, day by day
+- **Week view:** one child's whole week, day by day, with buttons for earlier and later weeks
+- **Editing:** add, change and delete children and tasks. A task can repeat every week on chosen days, or happen once on a date
 - Ticks are saved in Postgres, so they survive a redeploy or a container restart
 - Each child has their own colour, and each day of the week has its own colour
 - After ticking a task, the page returns to the same child or day instead of jumping to the top
@@ -152,6 +153,7 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 │   ├── app.py              # Flask routes: /, /week/<id>, /toggle/<id>, /health
 │   ├── auth.py             # Login, logout, inviting people, privacy checks
 │   ├── cognito.py          # Calls to Amazon Cognito
+│   ├── editing.py          # Adding, editing and deleting children and tasks
 │   ├── db.py               # Database connection, demo data, queries
 │   ├── alembic.ini         # Alembic settings
 │   ├── migrations/         # Database changes, one file per change
@@ -425,7 +427,6 @@ Cost was something I kept in mind throughout. The whole stack costs roughly £1.
 
 ## Future improvements
 
-- Adding, editing and deleting tasks from inside the app
 - CloudWatch alarms and a dashboard
 - ECS autoscaling
 - A least-privilege IAM policy, and a read-only role for the plan pipeline

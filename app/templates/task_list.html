@@ -1,0 +1,16 @@
+{% macro task_list(tasks, date, back) %}
+<ul class="tasks">
+  {% for task in tasks %}
+  <li class="{{ 'done' if task.done }}">
+    <form method="post" action="/toggle/{{ task.id }}">
+      <input type="hidden" name="date" value="{{ date.isoformat() }}">
+      <input type="hidden" name="next" value="{{ back }}">
+      <button type="submit" aria-label="{{ 'Untick' if task.done else 'Tick' }} {{ task.title }}">{{ '✓' if task.done }}</button>
+    </form>
+    <span class="subject">{{ task.subject }}</span>
+    <span class="task-title">{{ task.title }}</span>
+    <a class="link" href="/tasks/{{ task.id }}/edit?next={{ back|urlencode }}" aria-label="Edit {{ task.title }}">Edit</a>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

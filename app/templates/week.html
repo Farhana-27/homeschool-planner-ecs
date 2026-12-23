@@ -1,27 +1,28 @@
 {% extends "base.html" %}
+{% from "task_list.html" import task_list %}
 {% block content %}
-<div class="child-{{ child.name|lower }}">
+<div class="colour-{{ child.colour }}">
 <a class="link" href="/">&larr; Back to today</a>
 <h1 class="child-name">{{ child.name }}'s week</h1>
+<nav class="card-links" aria-label="Choose a week">
+  <a class="link" href="/week/{{ child.id }}?date={{ previous_week.isoformat() }}">&larr; Previous</a>
+  <a class="link" href="/week/{{ child.id }}">This week</a>
+  <a class="link" href="/week/{{ child.id }}?date={{ next_week.isoformat() }}">Next &rarr;</a>
+</nav>
 <p class="progress">{{ done }} of {{ total }} tasks done this week</p>
 {% for day in days %}
+{% set back = "/week/%d?date=%s#day-%s"|format(child.id, day.date.isoformat(), day.name|lower) %}
 <section class="card" id="day-{{ day.name|lower }}">
-  <h2><span class="day-bubble day-{{ day.name|lower }}">{{ day.name }}</span> <span class="year">{{ day.date.strftime('%d %b') }}</span></h2>
-  <ul class="tasks">
-    {% for task in day.tasks %}
-    <li class="{{ 'done' if task.done }}">
-      <form method="post" action="/toggle/{{ task.id }}">
-        <input type="hidden" name="date" value="{{ day.date.isoformat() }}">
-        <input type="hidden" name="next" value="/week/{{ child.id }}#day-{{ day.name|lower }}">
-        <button type="submit" aria-label="Tick {{ task.title }}">{{ '✓' if task.done }}</button>
-      </form>
-      <span class="subject">{{ task.subject }}</span>
-      <span>{{ task.title }}</span>
-    </li>
-    {% endfor %}
-  </ul>
+  <div class="card-head">
+    <h2><span class="day-bubble day-{{ day.name|lower }}">{{ day.name }}</span> <span class="year">{{ day.date.strftime('%d %b') }}</span></h2>
+    <a class="link" href="/tasks/new?child={{ child.id }}&amp;date={{ day.date.isoformat() }}&amp;next={{ back|urlencode }}" aria-label="Add a task on {{ day.name }}">Add</a>
+  </div>
+  {% if day.tasks %}
+  {{ task_list(day.tasks, day.date, back) }}
+  {% else %}
+  <p class="empty">Nothing planned.</p>
+  {% endif %}
 </section>
 {% endfor %}
 </div>
 {% endblock %}
-

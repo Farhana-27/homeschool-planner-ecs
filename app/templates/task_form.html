@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="link" href="{{ back }}">&larr; Back</a>
+<section class="card">
+  <h1>{{ 'Edit task' if task.id else 'Add a task' }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form task-form" method="post">
+    <input type="hidden" name="next" value="{{ back }}">
+    <label for="child_id">Child</label>
+    <select id="child_id" name="child_id">
+      {% for child in children %}
+      <option value="{{ child.id }}" {{ 'selected' if child.id == task.child_id }}>{{ child.name }}</option>
+      {% endfor %}
+    </select>
+    <label for="subject">Subject</label>
+    <input id="subject" name="subject" maxlength="40" list="subjects" autocomplete="off" value="{{ task.subject or '' }}" required>
+    <datalist id="subjects">{% for subject in subjects %}<option value="{{ subject }}">{% endfor %}</datalist>
+    <label for="title">Task</label>
+    <input id="title" name="title" maxlength="200" autocomplete="off" value="{{ task.title or '' }}" required>
+    <fieldset>
+      <legend>When</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="repeats" value="weekly" {{ 'checked' if task.days is not none }}> Every week</label>
+        <label class="choice"><input id="once" type="radio" name="repeats" value="once" {{ 'checked' if task.days is none }}> Just once</label>
+      </div>
+      <div class="choices weekly-only" role="group" aria-label="Days">
+        {% for name in day_names %}
+        <label class="choice"><input type="checkbox" name="days" value="{{ loop.index0 }}" {{ 'checked' if task.days and loop.index0 in task.days }}> {{ name }}</label>
+        {% endfor %}
+      </div>
+      <div class="once-only">
+        <label for="once_on">Date</label>
+        <input id="once_on" name="once_on" type="date" value="{{ (task.once_on or task.suggested_date or '')|string }}">
+      </div>
+    </fieldset>
+    <button class="button" type="submit">Save</button>
+  </form>
+  {% if task.id %}
+  <form method="post" action="/tasks/{{ task.id }}/delete" onsubmit="return confirm('Delete this task{{ ' on every day' if task.days and task.days|length > 1 }}, including its past ticks? This cannot be undone.')">
+    <input type="hidden" name="next" value="{{ back }}">
+    <button class="plain-button" type="submit">Delete task</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
