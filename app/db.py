@@ -127,10 +127,13 @@ DAY_NUMBERS = {"Monday": 0, "Tuesday": 1, "Wednesday": 2, "Thursday": 3,
 
 
 def seed_demo_data(conn):
+    family = conn.execute(
+        "INSERT INTO families (name) VALUES ('Demo family') RETURNING id"
+    ).fetchone()
     for name, year_group in DEMO_CHILDREN:
         child = conn.execute(
-            "INSERT INTO children (name, year_group) VALUES (%s, %s) RETURNING id",
-            (name, year_group),
+            "INSERT INTO children (family_id, name, year_group) VALUES (%s, %s, %s) RETURNING id",
+            (family["id"], name, year_group),
         ).fetchone()
         for day_name, day_tasks in DEMO_TASKS[name].items():
             for subject, title in day_tasks:
