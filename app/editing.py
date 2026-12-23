@@ -1,23 +1,12 @@
 """Adding, editing and deleting children and tasks."""
-from datetime import date
-
 from flask import Blueprint, abort, g, redirect, render_template, request
 
 import db
+from dates import DAY_NAMES, parse_date
 
 bp = Blueprint("editing", __name__)
 
-COLOURS = ["purple", "blue", "green", "orange", "pink", "teal"]
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-
-
-def parse_date(value):
-    try:
-        day = date.fromisoformat(value or "")
-    except ValueError:
-        return None
-    # Keeps out typing mistakes such as the year 0207
-    return day if 2000 <= day.year <= 2100 else None
+COLOURS = ["plum", "rose", "apricot", "midnight", "berry", "blush"]
 
 
 def safe_next(value):

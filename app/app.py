@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import timedelta
 
 from dotenv import load_dotenv
 from flask import Flask, abort, g, jsonify, redirect, render_template, request
@@ -7,20 +6,17 @@ from flask import Flask, abort, g, jsonify, redirect, render_template, request
 import auth
 import db
 import editing
-from editing import DAY_NAMES, parse_date, safe_next
+import events
+from dates import DAY_NAMES, current_date, parse_date
+from editing import safe_next
 
 load_dotenv()
 
 app = Flask(__name__)
 app.register_blueprint(auth.bp)
 app.register_blueprint(editing.bp)
+app.register_blueprint(events.bp)
 db.init_db()
-
-LONDON = ZoneInfo("Europe/London")
-
-
-def current_date():
-    return datetime.now(LONDON).date()
 
 
 @app.get("/health")
@@ -38,6 +34,7 @@ def today():
     return render_template(
         "today.html",
         children=children,
+        events=db.get_events(g.user["family_id"], today_date, today_date),
         day_name=DAY_NAMES[today_date.weekday()],
         today=today_date,
     )

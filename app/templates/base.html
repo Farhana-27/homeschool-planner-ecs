@@ -10,12 +10,14 @@
  <header>
   <a class="brand" href="/">Homeschool Planner</a>
   {% if g.user %}
-  <div class="account">
-    <span>{{ g.user.family_name }}</span>
-    <a href="/">Today</a>
-    {% if g.user.is_organiser %}<a href="/people">People</a>{% endif %}
+  {% set path = request.path %}
+  <span class="family">{{ g.user.family_name }}</span>
+  <nav class="tabs" aria-label="Main">
+    <a href="/" {{ 'aria-current=page' if not path.startswith(('/calendar', '/events', '/people')) }}>Today</a>
+    <a href="/calendar" {{ 'aria-current=page' if path.startswith(('/calendar', '/events')) }}>Calendar</a>
+    {% if g.user.is_organiser %}<a href="/people" {{ 'aria-current=page' if path.startswith('/people') }}>People</a>{% endif %}
     <form method="post" action="/logout"><button type="submit">Log out</button></form>
-  </div>
+  </nav>
   {% endif %}
 </header>
   <main>

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="colour-{{ child.colour }}">
 <a class="link" href="/">&larr; Back to today</a>
-<h1 class="child-name">{{ child.name }}'s week</h1>
+<h1><span class="child-name">{{ child.name }}'s week</span></h1>
 <nav class="card-links" aria-label="Choose a week">
   <a class="link" href="/week/{{ child.id }}?date={{ previous_week.isoformat() }}">&larr; Previous</a>
   <a class="link" href="/week/{{ child.id }}">This week</a>

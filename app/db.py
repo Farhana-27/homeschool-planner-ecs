@@ -28,10 +28,10 @@ def get_migration_connection():
 
 
 DEMO_CHILDREN = [
-    ("Marwa", "Year 3", "purple"),
-    ("Adam", "Year 1", "blue"),
-    ("Yusuf", "Reception", "green"),
-    ("Musa", "Nursery", "orange"),
+    ("Marwa", "Year 3", "plum"),
+    ("Adam", "Year 1", "rose"),
+    ("Yusuf", "Reception", "apricot"),
+    ("Musa", "Nursery", "midnight"),
 ]
 
 # Marwa (Year 3)
@@ -323,6 +323,65 @@ def delete_task(family_id, task_id):
             " WHERE t.id = %s AND ch.id = t.child_id AND ch.family_id = %s",
             (task_id, family_id),
         ).rowcount == 1
+
+
+# Calendar. An event with no family can be seen by everyone who is logged in.
+
+def get_events(family_id, first, last):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT id, title, location, starts_on, ends_on, start_time, end_time, family_id
+            FROM events
+            WHERE starts_on <= %s AND ends_on >= %s AND (family_id IS NULL OR family_id = %s)
+            ORDER BY starts_on, start_time NULLS FIRST, id
+            """,
+            (last, first, family_id),
+        ).fetchall()
+
+
+def get_event(family_id, event_id):
+    with get_connection() as conn:
+        return conn.execute(
+            """
+            SELECT e.*, u.display_name AS added_by
+            FROM events e LEFT JOIN users u ON u.id = e.created_by
+            WHERE e.id = %s AND (e.family_id IS NULL OR e.family_id = %s)
+            """,
+            (event_id, family_id),
+        ).fetchone()
+
+
+def add_event(user_id, event):
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO events (title, description, location, starts_on, ends_on,
+                                start_time, end_time, family_id, created_by)
+            VALUES (%(title)s, %(description)s, %(location)s, %(starts_on)s, %(ends_on)s,
+                    %(start_time)s, %(end_time)s, %(family_id)s, %(user_id)s)
+            """,
+            {**event, "user_id": user_id},
+        )
+
+
+def update_event(event):
+    with get_connection() as conn:
+        conn.execute(
+            """
+            UPDATE events
+            SET title = %(title)s, description = %(description)s, location = %(location)s,
+                starts_on = %(starts_on)s, ends_on = %(ends_on)s, start_time = %(start_time)s,
+                end_time = %(end_time)s, family_id = %(family_id)s, updated_at = now()
+            WHERE id = %(id)s
+            """,
+            event,
+        )
+
+
+def delete_event(event_id):
+    with get_connection() as conn:
+        conn.execute("DELETE FROM events WHERE id = %s", (event_id,))
 
 
 def user_exists(email):

@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% from "task_list.html" import task_list %}
+{% from "event_parts.html" import event_list %}
 {% block content %}
 <h1><span class="day-bubble day-{{ day_name|lower }}">{{ day_name }}</span></h1>
+{% if events %}
+<section class="card">
+  <h2>On today</h2>
+  {{ event_list(events) }}
+</section>
+{% endif %}
 {% for child in children %}
 <section class="card colour-{{ child.colour }}" id="child-{{ child.id }}">
   <div class="card-head">

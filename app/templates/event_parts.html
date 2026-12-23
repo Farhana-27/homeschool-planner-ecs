@@ -1,0 +1,16 @@
+{% macro when(event) %}
+{{- event.starts_on.strftime('%a %-d %b') -}}
+{%- if event.ends_on != event.starts_on %} to {{ event.ends_on.strftime('%a %-d %b') }}{% endif -%}
+{%- if event.start_time %}, {{ event.start_time.strftime('%H:%M') }}{% if event.end_time %} to {{ event.end_time.strftime('%H:%M') }}{% endif %}{% endif -%}
+{% endmacro %}
+{% macro event_list(events) %}
+<ul class="events">
+  {% for event in events %}
+  <li>
+    <a class="link" href="/events/{{ event.id }}">{{ event.title }}</a>
+    {% if event.family_id %}<span class="who who-family">My family</span>{% else %}<span class="who who-group">Whole group</span>{% endif %}
+    <div class="year">{{ when(event) }}{% if event.location %} · {{ event.location }}{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}

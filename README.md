@@ -117,11 +117,12 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 - **Login with an emailed code:** invite-only, with no passwords, using Amazon Cognito and SES
 - **Families:** both parents can log in, and each family only sees its own children and tasks
 - **People page:** the organiser can invite and remove people
-- **Today page:** every child's tasks for today, with tick boxes
+- **Calendar:** month and year views, with events for the whole group or just your own family
+- **Today page:** today's events and every child's tasks, with tick boxes
 - **Week view:** one child's whole week, day by day, with buttons for earlier and later weeks
 - **Editing:** add, change and delete children and tasks. A task can repeat every week on chosen days, or happen once on a date
 - Ticks are saved in Postgres, so they survive a redeploy or a container restart
-- Each child has their own colour, and each day of the week has its own colour
+- Each child has their own colour, and each day of the week has its own colour, all from one palette set at the top of `style.css`
 - After ticking a task, the page returns to the same child or day instead of jumping to the top
 - `/health` endpoint returning exactly `{"status":"ok"}`
 
@@ -154,6 +155,8 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 │   ├── auth.py             # Login, logout, inviting people, privacy checks
 │   ├── cognito.py          # Calls to Amazon Cognito
 │   ├── editing.py          # Adding, editing and deleting children and tasks
+│   ├── events.py           # Calendar and events
+│   ├── dates.py            # Date helpers
 │   ├── db.py               # Database connection, demo data, queries
 │   ├── alembic.ini         # Alembic settings
 │   ├── migrations/         # Database changes, one file per change

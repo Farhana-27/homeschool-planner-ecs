@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card-head">
+  <h1>{{ year }}</h1>
+  <a class="link" href="/calendar">Month view</a>
+</div>
+<nav class="card-links" aria-label="Choose a year">
+  <a class="link" href="/calendar/year?year={{ year - 1 }}">&larr; {{ year - 1 }}</a>
+  <a class="link" href="/calendar/year?year={{ year + 1 }}">{{ year + 1 }} &rarr;</a>
+</nav>
+<p class="year"><span class="key who-group"></span> Whole group &nbsp; <span class="key who-family"></span> My family</p>
+<div class="year-grid">
+  {% for first, weeks in months %}
+  <section class="card">
+    <h2><a class="link" href="/calendar?month={{ first.strftime('%Y-%m') }}">{{ first.strftime('%B') }}</a></h2>
+    <table class="mini">
+      {% for week in weeks %}
+      <tr>
+        {% for day in week %}
+        {% if day.month == first.month %}
+        {% set events_today = by_day.get(day, []) %}
+        {% set group = events_today|rejectattr('family_id')|list %}
+        <td class="{{ ('who-group' if group else 'who-family') if events_today }} {{ 'is-today' if day == today }}"{% if events_today %} title="{{ events_today|map(attribute='title')|join(', ') }}"{% endif %}>{{ day.day }}{% if events_today %}<span class="hidden">: {{ events_today|map(attribute='title')|join(', ') }}</span>{% endif %}</td>
+        {% else %}<td></td>{% endif %}
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "event_parts.html" import when %}
+{% block content %}
+<a class="link" href="/calendar?month={{ event.starts_on.strftime('%Y-%m') }}">&larr; Back to {{ event.starts_on.strftime('%B') }}</a>
+<section class="card">
+  <h1 class="wrap">{{ event.title }}</h1>
+  <p><strong>{{ when(event) }}</strong>{% if not event.start_time %}, all day{% endif %}</p>
+  {% if event.location %}<p class="wrap">{{ event.location }}</p>{% endif %}
+  {% if event.description %}<p class="wrap notes">{{ event.description }}</p>{% endif %}
+  <p class="year">{% if event.family_id %}<span class="who who-family">My family</span>{% else %}<span class="who who-group">Whole group</span>{% endif %} {% if event.added_by %}Added by {{ event.added_by }}{% endif %}</p>
+  {% if can_edit %}
+  <a class="button" href="/events/{{ event.id }}/edit">Edit event</a>
+  {% endif %}
+</section>
+{% endblock %}

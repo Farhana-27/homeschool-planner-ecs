@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="link" href="{{ '/events/%d'|format(event.id) if event.id else '/calendar' }}">&larr; Back</a>
+<section class="card">
+  <h1>{{ 'Edit event' if event.id else 'Add an event' }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="form" method="post">
+    <label for="title">Title</label>
+    <input id="title" name="title" maxlength="120" autocomplete="off" value="{{ event.title or '' }}" required>
+    <div class="pair">
+      <div><label for="starts_on">First day</label>
+      <input id="starts_on" name="starts_on" type="date" value="{{ (event.starts_on or '')|string }}" required></div>
+      <div><label for="ends_on">Last day (optional)</label>
+      <input id="ends_on" name="ends_on" type="date" value="{{ (event.ends_on or '')|string if event.ends_on != event.starts_on }}"></div>
+    </div>
+    <div class="pair">
+      <div><label for="start_time">Start time (optional)</label>
+      <input id="start_time" name="start_time" type="time" value="{{ event.start_time.strftime('%H:%M') if event.start_time }}"></div>
+      <div><label for="end_time">End time (optional)</label>
+      <input id="end_time" name="end_time" type="time" value="{{ event.end_time.strftime('%H:%M') if event.end_time }}"></div>
+    </div>
+    <label for="location">Place (optional)</label>
+    <input id="location" name="location" maxlength="200" value="{{ event.location or '' }}">
+    <label for="description">Notes (optional)</label>
+    <textarea id="description" name="description" rows="4" maxlength="2000">{{ event.description or '' }}</textarea>
+    {% if choose_who %}
+    <fieldset>
+      <legend>Who can see it</legend>
+      <div class="choices">
+        <label class="choice"><input type="radio" name="who" value="group" {{ 'checked' if not event.family_id }}> Whole group</label>
+        <label class="choice"><input type="radio" name="who" value="family" {{ 'checked' if event.family_id }}> Just my family</label>
+      </div>
+    </fieldset>
+    {% endif %}
+    <button class="button" type="submit">Save</button>
+  </form>
+  {% if event.id %}
+  <form method="post" action="/events/{{ event.id }}/delete" onsubmit="return confirm('Delete this event{{ ' for the whole group' if not event.family_id }}? This cannot be undone.')">
+    <button class="plain-button" type="submit">Delete event</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

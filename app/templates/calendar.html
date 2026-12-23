@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "event_parts.html" import event_list %}
+{% block content %}
+<div class="card-head">
+  <h1>{{ first.strftime('%B %Y') }}</h1>
+  <a class="link" href="/calendar/year?year={{ first.year }}">Year view</a>
+</div>
+<nav class="card-links" aria-label="Choose a month">
+  <a class="link" href="{{ previous_month }}">&larr; Previous</a>
+  <a class="link" href="/calendar">This month</a>
+  <a class="link" href="{{ next_month }}">Next &rarr;</a>
+</nav>
+<table class="month">
+  <thead><tr>{% for name in day_names %}<th scope="col"><abbr title="{{ name }}">{{ name[:3] }}</abbr></th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for week in weeks %}
+    <tr>
+      {% for day in week %}
+      {% set events_today = by_day.get(day, []) %}
+      <td class="{{ 'other-month' if day.month != first.month }} {{ 'is-today' if day == today }}">
+        <a class="day-number" href="/events/new?date={{ day.isoformat() }}" aria-label="Add an event on {{ day.strftime('%-d %B') }}">{{ day.day }}</a>
+        {% for event in events_today[:3] %}
+        <a class="chip {{ 'who-family' if event.family_id else 'who-group' }}" href="/events/{{ event.id }}" title="{{ event.title }}"><span>{{ event.title }}</span></a>
+        {% endfor %}
+        {% if events_today|length > 3 %}<span class="more">+{{ events_today|length - 3 }}</span>{% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="year">Choose a day's number to add an event.</p>
+<section class="card">
+  <h2>Events in {{ first.strftime('%B') }}</h2>
+  {% if events %}{{ event_list(events) }}{% else %}<p class="empty">Nothing planned.</p>{% endif %}
+</section>
+<a class="button" href="/events/new{{ '?date=' ~ first.isoformat() if first.strftime('%Y-%m') != today.strftime('%Y-%m') }}">Add an event</a>
+{% endblock %}
