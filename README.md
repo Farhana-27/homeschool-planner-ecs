@@ -2,13 +2,17 @@
 
 This is a recent project that I enjoyed working on where I built a homeschool planner. This was quite personal to me as I also homeschool. The biggest daily struggles were keeping track of what each of the children needs to do each day and across the week. Paper lists get lost, and the client wanted something they could check on their phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
 
+I have since developed it into **version 2**, a full application for a group of homeschooling families. Parents log in with a code sent to their email, each family has its own private planner, and everyone shares a calendar.
+
 The app is containerised with Docker, runs on AWS ECS Fargate behind an Application Load Balancer, stores its data in Amazon RDS PostgreSQL, and is served over HTTPS on my own domain. All of the infrastructure is written in Terraform and deployed through GitHub Actions, with no AWS keys stored anywhere.
 
 **Live site:** https://tm.labs.farhanatasneem.co.uk
 **Health check:** https://tm.labs.farhanatasneem.co.uk/health returns `{"status":"ok"}`
 
+> The site is invite-only, and I switch it off when I'm not using it to save money, so the links may not load. The screenshots below show it running.
 
-![Homeschool Planner - Today page](docs/screenshots/app-today.png)
+
+![Homeschool Planner - Today page](docs/screenshots/v2-today.png)
 
 ---
 
@@ -16,6 +20,7 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 - [The Big Four](#the-big-four)
 - [Architecture](#architecture)
+- [What's new in version 2](#whats-new-in-version-2)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
@@ -23,6 +28,8 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 - [Manual build (ClickOps)](#manual-build-clickops)
 - [Infrastructure (Terraform)](#infrastructure-terraform)
 - [CI/CD pipelines](#cicd-pipelines)
+- [Keeping the data through a destroy](#keeping-the-data-through-a-destroy)
+- [Monitoring](#monitoring)
 - [Security](#security)
 - [Challenges and what I learned](#challenges-and-what-i-learned)
 - [Known trade-offs](#known-trade-offs)
@@ -36,12 +43,12 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 A homeschool planner. It shows each child's tasks for the day and the week, and tasks can be ticked off as they're done.
 
-- The client is the user today; the children could use it themselves later.
+- It's built for a group of homeschooling parents. Two parents can share one family.
 - **Today page:** every child's tasks for today, each with a tick box.
 - **Week page:** one child's whole week, with a progress count such as "5 of 26 tasks done this week".
-- Each child has their own plan, and days differ: the older two rotate Maths and Reading lessons, and weekends include sport club.
-- Friday is the "cool day", so the plan has no tasks that day.
-- Ticks are saved in a Postgres database, so they show on any device and survive restarts and redeploys.
+- **Calendar:** month and year views, with events for the whole group or just one family.
+- Parents add and edit their own children, tasks and events.
+- Ticks are saved in a Postgres database, so they show on any device and survive restarts, redeploys and even a full destroy.
 - `/health` returns `{"status":"ok"}` so the load balancer can check the app is alive.
 - People log in with a code sent to their email, and only see their own family.
 
@@ -70,18 +77,22 @@ ECS Fargate runs my container without me managing any servers, and AWS gives me 
 
 ### 4. How many users?
 
-Right now, one: so only a handful of visits a day. Later I'd like to open it to around 50 mothers in my homeschooling group.
+Version 1 had one user. Version 2 is built for around 50 mothers in my homeschooling group. So far I have tested it with two accounts in separate families, and the next step is a small trial with a few parents.
 
-**Sized for now:**
+**What I added for 50 families:**
 
-- One small Fargate task and the smallest RDS database (`db.t4g.micro`), so I'm not paying for capacity I don't use.
-
-**What would change for 50 families:**
-
-- Logins, so each parent signs in.
+- Logins, so each parent signs in with their own email.
 - Separate data per family, so no one sees another family's children.
+- Alarms and a dashboard, so I know if something goes wrong.
+
+**What stayed the same:**
+
+- One small Fargate task and the smallest RDS database (`db.t4g.micro`). 50 families is still light traffic, so I'm not paying for capacity I don't use.
+
+**What I would add if it grew:**
+
 - More containers when busy, using ECS auto scaling on CPU.
-- A bigger database or a read replica only if usage grew a lot; 50 families is still light traffic.
+- A bigger database or a read replica, only if usage grew a lot.
 
 **How I know it's working:**
 
@@ -93,6 +104,8 @@ Right now, one: so only a handful of visits a day. Later I'd like to open it to 
 
 ![Architecture diagram](docs/architecture.png)
 
+> This diagram shows version 1. Version 2 adds Cognito, SES, SNS, CloudWatch alarms and Grafana Cloud, which are described below.
+
 **How a request reaches the app:**
 
 1. The browser looks up `tm.labs.farhanatasneem.co.uk`. My main domain is on Cloudflare, which hands the `labs.` subdomain over to a Route 53 hosted zone using NS records.
@@ -101,14 +114,39 @@ Right now, one: so only a handful of visits a day. Later I'd like to open it to 
 4. The ALB forwards the request to the ECS Fargate task on port 8080, and uses `/health` to check the task is healthy.
 5. The task reads from and writes to RDS PostgreSQL, which sits in a private subnet with no route to the internet.
 
+**How logging in works:**
+
+1. A parent types in their email address. If they have been invited, the app asks **Amazon Cognito** to send a code.
+2. Cognito sends the code through **Amazon SES** from `planner@labs.farhanatasneem.co.uk`.
+3. The parent types in the code, and the app checks it with Cognito.
+4. The app creates a session that lasts 30 days, and finds which family they belong to. From then on, every query is limited to that family.
+
 **Two Terraform layers:**
 
 | Layer | Folder | Contains | Lifetime |
 |---|---|---|---|
-| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository, Cognito user accounts, logs, alert emails, Grafana access | Created once and never destroyed |
+| Bootstrap | `infra/bootstrap/` | S3 state bucket, GitHub OIDC provider and role, ECR repository, Cognito user accounts, email DNS records, logs, alert emails, Grafana access | Created once and never destroyed |
 | Infra | `infra/` | VPC, subnets, ALB, ACM, ECS, RDS, security groups, Route 53 record, CloudWatch alarms | Created by Deploy, removed by Destroy |
 
 I split the infrastructure into two layers so that I can destroy the expensive parts whenever I want without losing anything important. The state file, the Docker images, the user accounts and the role that GitHub Actions uses all live in the bootstrap layer, so after a destroy the deploy pipeline can still rebuild everything straight away.
+
+---
+
+## What's new in version 2
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| Who can use it | Anyone with the link | Invited parents, with a code sent by email |
+| Families | One set of demo children | Each family has its own private planner |
+| Tasks | Fixed in the code | Added, edited and deleted in the app |
+| Calendar | None | Month and year views, shared or private events |
+| After a destroy | The database was wiped | The data is saved and restored |
+| Deploys | Started by a push | Started by hand, so a push can't cost money |
+| Monitoring | Logs only | Alarms by email and a Grafana dashboard |
+
+Ticked tasks on the new Today page:
+
+![Today page with ticked tasks](docs/screenshots/v2-today-ticked.png)
 
 ---
 
@@ -126,9 +164,33 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 - After ticking a task, the page returns to the same child or day instead of jumping to the top
 - `/health` endpoint returning exactly `{"status":"ok"}`
 
-| Today | Week |
+**Inviting someone and logging in**
+
+| 1. The organiser invites a parent | 2. The parent enters their email |
 |---|---|
-| ![Today](docs/screenshots/app-today.png) | ![Week](docs/screenshots/app-week.png) |
+| ![Invite form](docs/screenshots/v2-invite.png) | ![Login page](docs/screenshots/v2-login.png) |
+
+| 3. A code arrives by email | 4. They type it in |
+|---|---|
+| ![Login code email](docs/screenshots/v2-login-email.png) | ![Code page](docs/screenshots/v2-login-code.png) |
+
+**Editing children and tasks**
+
+| Edit a child | Add a task, every week or just once |
+|---|---|
+| ![Edit child](docs/screenshots/v2-edit-child.png) | ![Add a task](docs/screenshots/v2-add-task.png) |
+
+**Calendar**
+
+| Events in the month | The whole year |
+|---|---|
+| ![Events list](docs/screenshots/v2-calendar-events.png) | ![Year view](docs/screenshots/v2-calendar-year.png) |
+
+**Private events stay private.** Both screenshots show January. The first family added a dentist appointment on the 22nd for "Just my family", in orange. A second family sees the purple group events, but not the appointment:
+
+| First family | Second family |
+|---|---|
+| ![Calendar for the first family](docs/screenshots/v2-calendar-month.png) | ![Calendar for the second family](docs/screenshots/v2-calendar-other-family.png) |
 
 ---
 
@@ -136,10 +198,11 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 
 | Area | Tools |
 |---|---|
-| App | Python 3.11, Flask, gunicorn, psycopg 3 |
+| App | Python 3.11, Flask, gunicorn, psycopg 3, boto3 |
 | Database | PostgreSQL 17 (Docker locally, Amazon RDS in AWS), Alembic migrations |
-| Container | Multi-stage Dockerfile, distroless non-root runtime image (about 27 MB) |
-| AWS | VPC, ALB, ECS Fargate, ECR, RDS, ACM, Route 53, Secrets Manager, CloudWatch Logs, IAM, S3 |
+| Container | Multi-stage Dockerfile, distroless non-root runtime image |
+| AWS | VPC, ALB, ECS Fargate, ECR, RDS, ACM, Route 53, Secrets Manager, Cognito, SES, SNS, CloudWatch, SSM Parameter Store, IAM, S3 |
+| Monitoring | CloudWatch alarms and logs, Grafana Cloud |
 | Infrastructure as code | Terraform with modules, S3 remote backend with native state locking |
 | CI/CD | GitHub Actions with OIDC (no stored AWS keys), tflint, Checkov |
 | DNS | Cloudflare (main domain) and Route 53 (subdomain) |
@@ -151,7 +214,7 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 ```
 .
 ├── app/
-│   ├── app.py              # Flask routes: /, /week/<id>, /toggle/<id>, /health
+│   ├── app.py              # Today, Week and /health pages, and ticking tasks
 │   ├── auth.py             # Login, logout, inviting people, privacy checks
 │   ├── cognito.py          # Calls to Amazon Cognito
 │   ├── editing.py          # Adding, editing and deleting children and tasks
@@ -161,7 +224,7 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 │   ├── alembic.ini         # Alembic settings
 │   ├── migrations/         # Database changes, one file per change
 │   ├── requirements.txt
-│   ├── templates/          # base.html, today.html, week.html
+│   ├── templates/          # HTML pages
 │   └── static/style.css
 ├── Dockerfile              # Multi-stage build, distroless, non-root
 ├── .dockerignore
@@ -185,6 +248,8 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 │   ├── plan.yml            # Checks and plan on pull requests
 │   ├── deploy.yml          # Apply and health check
 │   └── destroy.yml         # Manual teardown
+├── grafana/
+│   └── dashboard.json      # Import this into Grafana
 └── docs/
     ├── architecture.png
     └── screenshots/
@@ -245,6 +310,8 @@ The app runs any new database migrations each time it starts, and loads the demo
 alembic revision -m "add families table"
 ```
 
+These are from version 1:
+
 | `/health` working locally | Docker image built (27 MB) and running with gunicorn |
 |---|---|
 | ![Local health check](docs/screenshots/manual-01-local-health.png) | ![Docker build and run](docs/screenshots/manual-02-docker-run.png) |
@@ -253,7 +320,7 @@ alembic revision -m "add families table"
 
 ## Manual build (ClickOps)
 
-Before writing any Terraform, I built the whole stack by hand in the AWS console to understand how each piece fits together. These screenshots show each stage of that build. Once it was working, I tore it all down and rebuilt it with Terraform.
+This is how I built version 1. Before writing any Terraform, I built the whole stack by hand in the AWS console to understand how each piece fits together. These screenshots show each stage of that build. Once it was working, I tore it all down and rebuilt it with Terraform.
 
 **1. Pushed the image to ECR, tagged with the commit SHA**
 
@@ -287,7 +354,7 @@ Before writing any Terraform, I built the whole stack by hand in the AWS console
 
 ## Infrastructure (Terraform)
 
-- **Modules** for each part (VPC, ACM, ALB, RDS, ECS and ECR), wired together in `infra/main.tf`
+- **Modules** for each part (VPC, ACM, ALB, RDS, ECS, ECR and alarms), wired together in `infra/main.tf`
 - **Remote state** in S3, encrypted, with **native S3 locking** (`use_lockfile = true`), so no DynamoDB table is needed
 - **Custom VPC** (`10.0.0.0/16`) across two availability zones, with public subnets for the load balancer and tasks, and private subnets for the database
 - **HTTPS** with an ACM certificate that Terraform creates and validates through Route 53
@@ -350,6 +417,52 @@ After running the destroy pipeline, I ran Deploy by hand to rebuild the whole in
 
 ---
 
+## Keeping the data through a destroy
+
+I destroy the expensive parts of this project whenever I'm not using them. In version 1 that also wiped the database, which isn't acceptable once real families are using it.
+
+1. **Destroy** makes RDS save a final snapshot before it deletes the database. Each snapshot gets a unique name, because AWS rejects a name that already exists.
+2. **Deploy** looks for the newest snapshot and passes it to Terraform, which restores the new database from it. If there isn't one, the database starts empty.
+3. Terraform ignores later changes to the snapshot name, so a normal deploy can never replace a running database.
+4. User accounts live in Cognito, in the bootstrap layer, so they are never destroyed.
+
+I tested this by ticking some tasks, destroying everything, deploying again and checking that the same tasks were still ticked.
+
+**Changing the tables safely:** Alembic runs any new database changes when the app starts, each inside a transaction. If a change fails, it is undone and the existing data is left as it was.
+
+---
+
+## Monitoring
+
+CloudWatch collects the metrics and logs and sends the alerts. Grafana Cloud displays them on one dashboard.
+
+**Grafana dashboard**
+
+![Grafana overview](docs/screenshots/v2-grafana-overview.png)
+
+| Tasks, events and logins | App and database |
+|---|---|
+| ![Activity](docs/screenshots/v2-grafana-activity.png) | ![CPU, memory and connections](docs/screenshots/v2-grafana-resources.png) |
+
+The activity charts are counted from the app's own log lines, such as "Task added". The logs contain no names, email addresses or task details.
+
+**Alarms that email me**
+
+| Alarm | When it goes off |
+|---|---|
+| `planner-app-down` | No healthy containers for 5 minutes |
+| `planner-errors` | 5 or more server errors in 5 minutes |
+| `planner-database-storage` | Less than 2 GB of storage left |
+| `planner-high-cpu` | CPU above 80% for 15 minutes |
+
+| All four alarms | Email when the app came back up |
+|---|---|
+| ![CloudWatch alarms](docs/screenshots/v2-alarms.png) | ![Alarm email](docs/screenshots/v2-alarm-email.png) |
+
+The alarms are destroyed with the app, so they don't go off while it's switched off on purpose. The logs and the alert settings stay in the bootstrap layer.
+
+---
+
 ## Security
 
 - **No hardcoded secrets.** RDS generates the database password and stores it in **Secrets Manager**. ECS injects it into the container when it starts, and the task's execution role can only read that one secret.
@@ -360,9 +473,10 @@ After running the destroy pipeline, I ran Deploy by hand to rebuild the whole in
 - **ECR:** immutable tags and scan on push.
 - **TLS 1.3** security policy on the HTTPS listener, and plain HTTP redirects to HTTPS.
 - **Login:** accounts are invite-only and there are no passwords to steal. Codes are limited to five tries, and five requests every 15 minutes. The login page gives the same answer whether or not an email address has been invited.
-- **Family privacy:** every query for children and tasks is limited to the logged-in user's family, so changing a number in the address bar can't reveal another family's data.
+- **Family privacy:** every query for children, tasks and private events is limited to the logged-in user's family, so changing a number in the address bar can't reveal another family's data.
 - **Sessions:** cookies can't be read by scripts and are only sent over HTTPS on the live site. The database only stores a hash of each one.
 - **Task role:** the app can only add and remove users in its own Cognito user pool.
+- **Grafana:** reads CloudWatch through a read-only IAM role that needs my own external ID, so there are no AWS keys to share. It can only read this app's logs.
 
 ---
 
@@ -410,6 +524,18 @@ The confirmation step ran before the code was checked out, but the job's default
 
 Then it failed again because a few lines had been pasted twice, leaving a stray `exit 1`. Reading the full step log showed exactly which lines were running.
 
+**13. A README edit cost me $42.69.**
+I destroyed the project on 4 December. On 7 December I pushed a commit called "edit readme", which also removed one empty file from the `app/` folder. That was enough to start the App pipeline, and when it finished it triggered the Deploy pipeline, which rebuilt everything. It ran for 16 days before I noticed the bill. The charges listed by service led me to the project, and the Actions history showed what had started it. I made the Deploy pipeline manual only and set up a budget alert. I learned to check what can trigger a deployment, not just how to run one.
+
+**14. Destroying the project wiped the database.**
+Terraform was set to skip the final snapshot, so every destroy lost the data. I changed it to save a snapshot and restore the newest one on the next deploy.
+
+**15. The app could create tables, but not change them.**
+Version 1 used `CREATE TABLE IF NOT EXISTS`, which does nothing if the table is already there. Adding a column would have worked on a new database and broken a restored one. I moved to Alembic, so each change is a numbered file that runs once.
+
+**16. A login code went to the junk folder.**
+My domain had only just started sending email, so one provider didn't trust it. I added DMARC and SPF records and a custom "mail from" address, which help other providers check that the emails are really from me.
+
 ---
 
 ## Known trade-offs
@@ -420,17 +546,19 @@ The plan pipeline runs Checkov in soft-fail mode, so findings are reported but d
 |---|---|---|
 | RDS is single-AZ | Halves the cost for a demo | Multi-AZ with a standby |
 | No deletion protection | So the destroy pipeline can tear everything down. A final snapshot is saved first and restored on the next deploy | Turn it on |
-| Short backup retention (1 day) | It only holds demo data | 7 days or more |
+| Short backup retention (1 day) | The final snapshot covers a destroy, and it isn't in daily use yet | 7 days or more |
 | No ALB access logs | Avoids an extra bucket and cost | Send the logs to S3 |
 | Tasks run in public subnets with a public IP | Avoids a NAT gateway, which costs around £30 a month | Private subnets with NAT or VPC endpoints |
 | The pipeline role has AdministratorAccess | Kept simple while I was building | A least-privilege policy, and a separate read-only role for plan |
 
-Cost was something I kept in mind throughout. The whole stack costs roughly £1.50 a day while it is running, and with the destroy pipeline I only pay for it when I need it. The bootstrap layer that stays up costs only pennies a month.
+Cost was something I kept in mind throughout. The whole stack costs roughly £1.50 a day while it is running, and with the destroy pipeline I only pay for it when I need it. The bootstrap layer that stays up costs only pennies a month. Cognito, the alarms and Grafana Cloud fit inside their free tiers, and the login emails cost pennies.
 
 ---
 
 ## Future improvements
 
+- An automatic shutdown, in case I forget to run the Destroy pipeline
+- Reminders and repeating calendar events
 - ECS autoscaling
 - A least-privilege IAM policy, and a read-only role for the plan pipeline
 - Running the tasks in private subnets, using VPC endpoints instead of a public IP
