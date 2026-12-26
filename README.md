@@ -513,7 +513,7 @@ The confirmation step ran before the code was checked out, but the job's default
 
 Then it failed again because a few lines had been pasted twice, leaving a stray `exit 1`. Reading the full step log showed exactly which lines were running.
 
-**13. A README edit cost me $42.69.**
+**13. A README edit led to a $42.69 bill.**
 I destroyed the project on 4 December. On 7 December I pushed a commit called "edit readme", which also removed one empty file from the `app/` folder. That was enough to start the App pipeline, and when it finished it triggered the Deploy pipeline, which rebuilt everything. It ran for 16 days before I noticed the bill. The charges listed by service led me to the project, and the Actions history showed what had started it. I made the Deploy pipeline manual only and set up a budget alert. I learned to check what can trigger a deployment, not just how to run one.
 
 **14. Destroying the project wiped the database.**
