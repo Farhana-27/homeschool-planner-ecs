@@ -2,7 +2,7 @@
 
 This is a recent project that I enjoyed working on where I built a homeschool planner. This was quite personal to me as I also homeschool. The biggest daily struggles were keeping track of what each of the children needs to do each day and across the week. Paper lists get lost, and the client wanted something they could check on their phone or laptop at any time. So I built a small homeschool planner and used it as my ECS project.
 
-I have since developed it into **version 2**, a full application for a group of homeschooling families. Parents log in with a code sent to their email, each family has its own private planner, and everyone shares a calendar.
+It is built for a group of homeschooling families. Parents log in with a code sent to their email, each family has its own private planner, and everyone shares a calendar.
 
 The app is containerised with Docker, runs on AWS ECS Fargate behind an Application Load Balancer, stores its data in Amazon RDS PostgreSQL, and is served over HTTPS on my own domain. All of the infrastructure is written in Terraform and deployed through GitHub Actions, with no AWS keys stored anywhere.
 
@@ -12,7 +12,7 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 > The site is invite-only, and I switch it off when I'm not using it to save money, so the links may not load. The screenshots below show it running.
 
 
-![Homeschool Planner - Today page](docs/screenshots/v2-today.png)
+![Homeschool Planner - Today page](docs/screenshots/today.png)
 
 ---
 
@@ -20,7 +20,6 @@ The app is containerised with Docker, runs on AWS ECS Fargate behind an Applicat
 
 - [The Big Four](#the-big-four)
 - [Architecture](#architecture)
-- [What's new in version 2](#whats-new-in-version-2)
 - [Features](#features)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
@@ -77,15 +76,15 @@ ECS Fargate runs my container without me managing any servers, and AWS gives me 
 
 ### 4. How many users?
 
-Version 1 had one user. Version 2 is built for around 50 mothers in my homeschooling group. So far I have tested it with two accounts in separate families, and the next step is a small trial with a few parents.
+It is built for around 50 mothers in my homeschooling group. So far I have tested it with two accounts in separate families, and the next step is a small trial with a few parents.
 
-**What I added for 50 families:**
+**What 50 families need:**
 
 - Logins, so each parent signs in with their own email.
 - Separate data per family, so no one sees another family's children.
 - Alarms and a dashboard, so I know if something goes wrong.
 
-**What stayed the same:**
+**Sized for now:**
 
 - One small Fargate task and the smallest RDS database (`db.t4g.micro`). 50 families is still light traffic, so I'm not paying for capacity I don't use.
 
@@ -104,7 +103,13 @@ Version 1 had one user. Version 2 is built for around 50 mothers in my homeschoo
 
 ![Architecture diagram](docs/architecture.png)
 
-> This diagram shows version 1. Version 2 adds Cognito, SES, SNS, CloudWatch alarms and Grafana Cloud, which are described below.
+| Numbers | What they show |
+|---|---|
+| 1–4 | **Using the planner:** look up the address, open it over HTTPS, load balancer to the app, app to the database |
+| 5–6 | **Logging in:** the app asks Cognito for a code, and SES emails it to the parent |
+| 7–9 | **Monitoring:** the app sends logs and metrics, an alarm emails me, and Grafana reads CloudWatch |
+| 10–11 | **Deploying:** GitHub signs in with OIDC, and ECS pulls the image |
+| 12 | **Keeping the data:** the database is saved on destroy and restored on deploy |
 
 **How a request reaches the app:**
 
@@ -132,24 +137,6 @@ I split the infrastructure into two layers so that I can destroy the expensive p
 
 ---
 
-## What's new in version 2
-
-| | Version 1 | Version 2 |
-|---|---|---|
-| Who can use it | Anyone with the link | Invited parents, with a code sent by email |
-| Families | One set of demo children | Each family has its own private planner |
-| Tasks | Fixed in the code | Added, edited and deleted in the app |
-| Calendar | None | Month and year views, shared or private events |
-| After a destroy | The database was wiped | The data is saved and restored |
-| Deploys | Started by a push | Started by hand, so a push can't cost money |
-| Monitoring | Logs only | Alarms by email and a Grafana dashboard |
-
-Ticked tasks on the new Today page:
-
-![Today page with ticked tasks](docs/screenshots/v2-today-ticked.png)
-
----
-
 ## Features
 
 - **Login with an emailed code:** invite-only, with no passwords, using Amazon Cognito and SES
@@ -164,33 +151,37 @@ Ticked tasks on the new Today page:
 - After ticking a task, the page returns to the same child or day instead of jumping to the top
 - `/health` endpoint returning exactly `{"status":"ok"}`
 
+**Ticking off tasks**
+
+![Today page with ticked tasks](docs/screenshots/today-ticked.png)
+
 **Inviting someone and logging in**
 
 | 1. The organiser invites a parent | 2. The parent enters their email |
 |---|---|
-| ![Invite form](docs/screenshots/v2-invite.png) | ![Login page](docs/screenshots/v2-login.png) |
+| ![Invite form](docs/screenshots/invite.png) | ![Login page](docs/screenshots/login.png) |
 
 | 3. A code arrives by email | 4. They type it in |
 |---|---|
-| ![Login code email](docs/screenshots/v2-login-email.png) | ![Code page](docs/screenshots/v2-login-code.png) |
+| ![Login code email](docs/screenshots/login-email.png) | ![Code page](docs/screenshots/login-code.png) |
 
 **Editing children and tasks**
 
 | Edit a child | Add a task, every week or just once |
 |---|---|
-| ![Edit child](docs/screenshots/v2-edit-child.png) | ![Add a task](docs/screenshots/v2-add-task.png) |
+| ![Edit child](docs/screenshots/edit-child.png) | ![Add a task](docs/screenshots/add-task.png) |
 
 **Calendar**
 
 | Events in the month | The whole year |
 |---|---|
-| ![Events list](docs/screenshots/v2-calendar-events.png) | ![Year view](docs/screenshots/v2-calendar-year.png) |
+| ![Events list](docs/screenshots/calendar-events.png) | ![Year view](docs/screenshots/calendar-year.png) |
 
 **Private events stay private.** Both screenshots show January. The first family added a dentist appointment on the 22nd for "Just my family", in orange. A second family sees the purple group events, but not the appointment:
 
 | First family | Second family |
 |---|---|
-| ![Calendar for the first family](docs/screenshots/v2-calendar-month.png) | ![Calendar for the second family](docs/screenshots/v2-calendar-other-family.png) |
+| ![Calendar for the first family](docs/screenshots/calendar-month.png) | ![Calendar for the second family](docs/screenshots/calendar-other-family.png) |
 
 ---
 
@@ -310,8 +301,6 @@ The app runs any new database migrations each time it starts, and loads the demo
 alembic revision -m "add families table"
 ```
 
-These are from version 1:
-
 | `/health` working locally | Docker image built (27 MB) and running with gunicorn |
 |---|---|
 | ![Local health check](docs/screenshots/manual-01-local-health.png) | ![Docker build and run](docs/screenshots/manual-02-docker-run.png) |
@@ -320,7 +309,7 @@ These are from version 1:
 
 ## Manual build (ClickOps)
 
-This is how I built version 1. Before writing any Terraform, I built the whole stack by hand in the AWS console to understand how each piece fits together. These screenshots show each stage of that build. Once it was working, I tore it all down and rebuilt it with Terraform.
+Before writing any Terraform, I built the whole stack by hand in the AWS console to understand how each piece fits together. These screenshots show each stage of that build. Once it was working, I tore it all down and rebuilt it with Terraform.
 
 **1. Pushed the image to ECR, tagged with the commit SHA**
 
@@ -419,7 +408,7 @@ After running the destroy pipeline, I ran Deploy by hand to rebuild the whole in
 
 ## Keeping the data through a destroy
 
-I destroy the expensive parts of this project whenever I'm not using them. In version 1 that also wiped the database, which isn't acceptable once real families are using it.
+I destroy the expensive parts of this project whenever I'm not using them. The database has to survive that, because real families will be relying on it.
 
 1. **Destroy** makes RDS save a final snapshot before it deletes the database. Each snapshot gets a unique name, because AWS rejects a name that already exists.
 2. **Deploy** looks for the newest snapshot and passes it to Terraform, which restores the new database from it. If there isn't one, the database starts empty.
@@ -438,11 +427,11 @@ CloudWatch collects the metrics and logs and sends the alerts. Grafana Cloud dis
 
 **Grafana dashboard**
 
-![Grafana overview](docs/screenshots/v2-grafana-overview.png)
+![Grafana overview](docs/screenshots/grafana-overview.png)
 
 | Tasks, events and logins | App and database |
 |---|---|
-| ![Activity](docs/screenshots/v2-grafana-activity.png) | ![CPU, memory and connections](docs/screenshots/v2-grafana-resources.png) |
+| ![Activity](docs/screenshots/grafana-activity.png) | ![CPU, memory and connections](docs/screenshots/grafana-resources.png) |
 
 The activity charts are counted from the app's own log lines, such as "Task added". The logs contain no names, email addresses or task details.
 
@@ -457,7 +446,7 @@ The activity charts are counted from the app's own log lines, such as "Task adde
 
 | All four alarms | Email when the app came back up |
 |---|---|
-| ![CloudWatch alarms](docs/screenshots/v2-alarms.png) | ![Alarm email](docs/screenshots/v2-alarm-email.png) |
+| ![CloudWatch alarms](docs/screenshots/alarms.png) | ![Alarm email](docs/screenshots/alarm-email.png) |
 
 The alarms are destroyed with the app, so they don't go off while it's switched off on purpose. The logs and the alert settings stay in the bootstrap layer.
 
@@ -531,7 +520,7 @@ I destroyed the project on 4 December. On 7 December I pushed a commit called "e
 Terraform was set to skip the final snapshot, so every destroy lost the data. I changed it to save a snapshot and restore the newest one on the next deploy.
 
 **15. The app could create tables, but not change them.**
-Version 1 used `CREATE TABLE IF NOT EXISTS`, which does nothing if the table is already there. Adding a column would have worked on a new database and broken a restored one. I moved to Alembic, so each change is a numbered file that runs once.
+At first the app used `CREATE TABLE IF NOT EXISTS`, which does nothing if the table is already there. Adding a column would have worked on a new database and broken a restored one. I moved to Alembic, so each change is a numbered file that runs once.
 
 **16. A login code went to the junk folder.**
 My domain had only just started sending email, so one provider didn't trust it. I added DMARC and SPF records and a custom "mail from" address, which help other providers check that the emails are really from me.
